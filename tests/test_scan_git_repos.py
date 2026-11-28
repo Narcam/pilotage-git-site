@@ -80,5 +80,27 @@ class TestScanGitRepos(unittest.TestCase):
             self.assertEqual(len(scanned["branches"]["master"]["recent_commits"]), 1)
 
 
+    def test_alerts_ignore_retired_repos_not_in_autosync_bat(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            bat_file = Path(tmp) / "autosync.bat"
+            bat_file.write_text(
+                'call :SYNC_REPO "PilotageGit" "H:\\Pilotage"\nREM call :SYNC_REPO "OldRepo" "H:\\Old"\n',
+                encoding="utf-8",
+            )
+            log_file = Path(tmp) / "sauvegarde_log.txt"
+            log_file.write_text(
+                "\n".join(
+                    [
+                        "[28/11/2026 23:52:35,66] INFO [PilotageGit] : Depot deja a jour.",
+                        "[28/11/2026 13:01:15,57] ERREUR [OldRepo] : Dossier introuvable.",
+                    ]
+                ),
+                encoding="utf-8",
+            )
+            active = sgr.read_active_autosync_repos(bat_file)
+            self.assertEqual(active, {"PilotageGit"})
+            res = sgr.read_autosync_alerts(log_file, active_repos=active)
+            self.assertEqual(res["alerts"], [])
+
 if __name__ == "__main__":
     unittest.main()

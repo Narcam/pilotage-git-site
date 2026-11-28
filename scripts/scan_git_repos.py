@@ -11,7 +11,7 @@ Prerequis :
   Python 3.10+ (stdlib uniquement), git dans le PATH.
 
 Exemple :
-  python scripts/scan_git_repos.py --data-dir "H:\\Mon Drive\\IA\\Pilotage Git\\DonnÃ©es"
+  python scripts/scan_git_repos.py --data-dir "H:\\Mon Drive\\IA\\Pilotage Git\\DonnÃƒÂ©es"
 """
 
 from __future__ import annotations
@@ -31,6 +31,20 @@ LOG_LINE_RE = re.compile(
     r"\[(?P<repo>[^\]]+)\]\s*:\s*(?P<message>.+)$",
     re.IGNORECASE,
 )
+
+SYNC_REPO_RE = re.compile(r'^\s*call\s+:SYNC_REPO\s+"([^"]+)"', re.IGNORECASE)
+
+
+def read_active_autosync_repos(bat_path: Path) -> set[str] | None:
+    """Extrait les noms de depots activement synchronises dans autosync.bat."""
+    if not bat_path.exists():
+        return None
+    repos: set[str] = set()
+    for line in bat_path.read_text(encoding="utf-8", errors="replace").splitlines():
+        match = SYNC_REPO_RE.match(line)
+        if match:
+            repos.add(match.group(1).strip())
+    return repos or None
 
 
 def run_git(repo_path: Path, args: list[str]) -> tuple[int, str]:
@@ -133,7 +147,7 @@ def scan_repo(project: dict) -> dict:
     return result
 
 
-def read_autosync_alerts(log_path: Path, max_lines: int = 200) -> dict:
+def read_autosync_alerts(log_path: Path, max_lines: int = 200, active_repos: set[str] | None = None) -> dict:
     """Ne remonte que les CONFLIT/ERREUR non encore resolus par un SUCCES/INFO plus recent."""
     if not log_path.exists():
         return {"log_found": False, "alerts": [], "recent_lines": []}
@@ -147,6 +161,8 @@ def read_autosync_alerts(log_path: Path, max_lines: int = 200) -> dict:
         if not match:
             continue
         repo = match.group("repo").strip()
+        if active_repos is not None and repo not in active_repos:
+            continue
         if repo in seen_repos:
             continue
         seen_repos.add(repo)
@@ -206,7 +222,7 @@ def main() -> int:
     snapshot = {
         "schema_version": 1,
         "generated_at": datetime.now(timezone.utc).isoformat(),
-        "autosync": read_autosync_alerts(args.autosync_log),
+        "autosync": read_autosync_alerts(args.autosync_log, active_repos=read_active_autosync_repos(args.autosync_log.parent / "autosync.bat")),
         "repositories": repos,
     }
 

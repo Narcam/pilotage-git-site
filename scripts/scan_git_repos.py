@@ -1,17 +1,17 @@
 """
-scan_git_repos.py — Releve Git en lecture seule pour Pilotage Git.
+scan_git_repos.py - Releve Git en lecture seule pour Pilotage Git.
 
 Role :
   Lit projects.json dans --data-dir, inspecte chaque depot en lecture seule
-  (git status, branches, ahead/behind, 20 derniers commits, tags), lit les
-  dernieres alertes de sauvegarde_log.txt, puis ecrit git_snapshot.json de
+  (git status, branches, ahead/behind, 20 derniers commits, tags), analyse les
+  alertes actives de sauvegarde_log.txt, puis ecrit git_snapshot.json de
   facon atomique.
 
 Prerequis :
   Python 3.10+ (stdlib uniquement), git dans le PATH.
 
 Exemple :
-  python scripts/scan_git_repos.py --data-dir "H:\\Mon Drive\\IA\\Pilotage Git\\Données"
+  python scripts/scan_git_repos.py --data-dir "H:\\Mon Drive\\IA\\Pilotage Git\\DonnÃ©es"
 """
 
 from __future__ import annotations
@@ -19,10 +19,18 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
+
+LOG_LINE_RE = re.compile(
+    r"^\[(?P<timestamp>[^\]]+)\]\s+"
+    r"(?P<level>SUCCES|INFO|CONFLIT|ERREUR)\s+"
+    r"\[(?P<repo>[^\]]+)\]\s*:\s*(?P<message>.+)$",
+    re.IGNORECASE,
+)
 
 
 def run_git(repo_path: Path, args: list[str]) -> tuple[int, str]:
@@ -125,12 +133,36 @@ def scan_repo(project: dict) -> dict:
     return result
 
 
-def read_autosync_alerts(log_path: Path, max_lines: int = 30) -> dict:
+def read_autosync_alerts(log_path: Path, max_lines: int = 200) -> dict:
+    """Ne remonte que les CONFLIT/ERREUR non encore resolus par un SUCCES/INFO plus recent."""
     if not log_path.exists():
         return {"log_found": False, "alerts": [], "recent_lines": []}
+
     lines = log_path.read_text(encoding="utf-8", errors="replace").splitlines()[:max_lines]
-    alerts = [ln for ln in lines if "CONFLIT" in ln.upper() or "ERREUR" in ln.upper()]
-    return {"log_found": True, "alerts": alerts, "recent_lines": lines[:10]}
+    seen_repos: set[str] = set()
+    active_alerts: list[dict] = []
+
+    for line in lines:
+        match = LOG_LINE_RE.match(line.strip())
+        if not match:
+            continue
+        repo = match.group("repo").strip()
+        if repo in seen_repos:
+            continue
+        seen_repos.add(repo)
+        level = match.group("level").upper()
+        if level in ("CONFLIT", "ERREUR"):
+            active_alerts.append(
+                {
+                    "repo": repo,
+                    "level": level,
+                    "timestamp": match.group("timestamp").strip(),
+                    "message": match.group("message").strip(),
+                    "raw": line.strip(),
+                }
+            )
+
+    return {"log_found": True, "alerts": active_alerts, "recent_lines": lines[:10]}
 
 
 def atomic_write_json(target: Path, payload: dict) -> None:
@@ -186,7 +218,7 @@ def main() -> int:
         status = "OK" if r["exists"] else "ABSENT"
         dirty = len(r["dirty_files"])
         print(f"  - {r['name']:22s} | {status:6s} | branche={r['current_branch']} | non-commites={dirty}")
-    print(f"  - Alertes autosync.bat : {len(snapshot['autosync']['alerts'])}")
+    print(f"  - Alertes actives autosync.bat : {len(snapshot['autosync']['alerts'])}")
     return 0
 
 

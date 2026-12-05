@@ -1,0 +1,173 @@
+/* Surcouche applicative P1 : dialogues Radix, tiroir/feuille basse, palette, règles tactiles mobiles. */
+
+:root {
+  --font-sans: 'Inter Variable', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.page-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.state-title {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.card {
+  min-width: 0;
+}
+
+.repo-path {
+  overflow-wrap: anywhere;
+}
+
+.mobile-only {
+  display: none;
+}
+
+.icon-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Onglets : l'état actif se lit via aria-selected (zéro aria-pressed sur role="tab"). */
+.filter-btn[aria-selected='true'] {
+  background: var(--badge-link-bg);
+  border-color: var(--border-accent);
+  color: var(--badge-link-text);
+}
+
+/* Dialogues */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(5, 7, 10, 0.72);
+}
+
+.dialog {
+  position: fixed;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-hover);
+  overflow: hidden;
+}
+
+.dialog--modal {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(520px, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+  border-radius: var(--radius-lg);
+}
+
+.dialog--palette {
+  left: 50%;
+  top: 12vh;
+  transform: translateX(-50%);
+  width: min(560px, calc(100vw - 24px));
+  max-height: 70dvh;
+  border-radius: var(--radius-lg);
+}
+
+.dialog--drawer {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(400px, 100vw);
+  border-width: 0 0 0 1px;
+}
+
+.dialog-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.drawer-section {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.drawer-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cmdk-group [cmdk-group-heading] {
+  padding: 8px 10px 4px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.cmdk-input:focus-visible {
+  outline: none;
+}
+
+@media (max-width: 767px) {
+  .mobile-only {
+    display: inline-flex;
+  }
+
+  .rail-arrow {
+    display: none;
+  }
+
+  /* Feuille basse plein écran pour le tiroir de branche */
+  .dialog--drawer {
+    top: auto;
+    left: 0;
+    width: 100vw;
+    height: 88dvh;
+    border-width: 1px 0 0;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+
+  /* Cibles tactiles >= 44x44 px, y compris badges cliquables, .kbd et .cmdk-item */
+  a.badge,
+  button.badge,
+  button.kbd,
+  .kbd,
+  .cmdk-item,
+  .icon-btn,
+  .repo-title-link,
+  .btn-sm,
+  .input,
+  .select {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  a.badge,
+  button.badge,
+  button.kbd,
+  .repo-title-link,
+  .icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .repo-title-link {
+    justify-content: flex-start;
+  }
+}

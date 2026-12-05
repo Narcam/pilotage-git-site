@@ -1,0 +1,119 @@
+import { useUi } from '../../hooks/useUi';
+import { useWorkspace } from '../../hooks/useWorkspace';
+import { formatAge } from '../../lib/freshness';
+import type { BranchTarget, WorkspaceData } from '../../types';
+import { Modal } from '../ui/Modal';
+import { BranchCommands } from './BranchCommands';
+
+function DrawerBody({ target, data, now }: { target: BranchTarget; data: WorkspaceData; now: Date }) {
+  const project = data.projectsFile.projects.find((item) => item.id === target.projectId);
+  if (!project) return <p className="dialog-body banner-sub">Projet introuvable.</p>;
+
+  const repo = data.snapshot?.repositories.find((item) => item.project_id === project.id);
+  const branch = repo?.branches[target.branch];
+  const recent = branch?.recent_commits ?? [];
+  const commits = (recent.length > 0 ? recent : branch?.head ? [branch.head] : []).slice(0, 5);
+  const tickets = data.ticketsFile.tickets.filter(
+    (ticket) => !ticket.archived && ticket.project_id === project.id && ticket.linked_branch === target.branch,
+  );
+  const recetteUrl = target.branch === 'validation' ? project.url_validation : target.branch === 'master' ? project.url_prod : null;
+  const isCurrent = repo?.current_branch === target.branch;
+
+  return (
+    <div className="dialog-body">
+      <p className="banner-sub">
+        <span className={`badge badge--${target.branch === 'dev' ? 'dev' : target.branch === 'master' ? 'master' : 'val'}`}>
+          {target.branch}
+        </span>{' '}
+        {project.name}
+      </p>
+
+      <div>
+        <h3 className="drawer-section">Commits récents</h3>
+        {commits.length === 0 ? (
+          <p className="banner-sub">Aucun commit dans le relevé.</p>
+        ) : (
+          <ul className="drawer-list">
+            {commits.map((commit) => (
+              <li key={commit.hash} className="meta-row">
+                <span className="mono">{commit.short_hash}</span>
+                <span className="min-w-0 flex-1 truncate">{commit.message}</span>
+                <span className="banner-sub">{formatAge(commit.date, now)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div>
+        <h3 className="drawer-section">Working tree</h3>
+        {!isCurrent ? (
+          <p className="banner-sub">Branche non extraite : working tree non applicable.</p>
+        ) : repo.dirty_files.length === 0 ? (
+          <p className="banner-sub">Propre : aucun fichier modifié.</p>
+        ) : (
+          <ul className="drawer-list">
+            {repo.dirty_files.map((file) => (
+              <li key={file} className="mono banner-sub">
+                {file}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div>
+        <h3 className="drawer-section">Tickets liés</h3>
+        {tickets.length === 0 ? (
+          <p className="banner-sub">Aucun ticket lié à cette branche.</p>
+        ) : (
+          <ul className="drawer-list">
+            {tickets.map((ticket) => (
+              <li key={ticket.id} className="meta-row">
+                <span className="badge badge--link mono">{ticket.id}</span>
+                <span className="min-w-0 flex-1">{ticket.title}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {recetteUrl && (
+        <div>
+          <h3 className="drawer-section">{target.branch === 'master' ? 'Production' : 'Recette locale'}</h3>
+          <a className="repo-title-link mono" href={recetteUrl} target="_blank" rel="noreferrer noopener">
+            {recetteUrl}
+          </a>
+        </div>
+      )}
+
+      <div>
+        <h3 className="drawer-section">Commandes à copier</h3>
+        <BranchCommands
+          branch={target.branch}
+          urlValidation={project.url_validation}
+          headShortHash={branch?.head?.short_hash ?? null}
+        />
+      </div>
+      <p className="banner-sub">Lecture seule — aucune modification directe du dépôt Git.</p>
+    </div>
+  );
+}
+
+/** Tiroir latéral de branche (Radix Dialog) : commits, working tree, tickets liés, commandes copiables. */
+export function BranchDrawer() {
+  const { active } = useUi();
+  const { data, now } = useWorkspace();
+  if (active?.type !== 'branch' || !data) return null;
+
+  const project = data.projectsFile.projects.find((item) => item.id === active.target.projectId);
+  return (
+    <Modal
+      variant="drawer"
+      title={`${project?.name ?? 'Projet'} › ${active.target.branch}`}
+      description="Détail en lecture seule de la branche : commits récents, working tree, tickets liés et commandes copiables."
+    >
+      <DrawerBody target={active.target} data={data} now={now} />
+    </Modal>
+  );
+}

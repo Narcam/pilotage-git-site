@@ -11,7 +11,7 @@ Prerequis :
   Python 3.10+ (stdlib uniquement), git dans le PATH.
 
 Exemple :
-  python scripts/scan_git_repos.py --data-dir "H:\\Mon Drive\\IA\\Pilotage Git\\DonnÃƒÂ©es"
+  python scripts/scan_git_repos.py --data-dir "<DATA_ROOT>"
 """
 
 from __future__ import annotations
@@ -33,6 +33,16 @@ LOG_LINE_RE = re.compile(
 )
 
 SYNC_REPO_RE = re.compile(r'^\s*call\s+:SYNC_REPO\s+"([^"]+)"', re.IGNORECASE)
+
+
+def resolve_autosync_bat(log_path: Path, explicit_bat: Path | None = None) -> Path:
+    """Resout le chemin d'autosync.bat (~/.gemini/config/autosync.bat par defaut)."""
+    if explicit_bat is not None:
+        return explicit_bat
+    config_bat = log_path.parent / "config" / "autosync.bat"
+    if config_bat.exists():
+        return config_bat
+    return log_path.parent / "autosync.bat"
 
 
 def read_active_autosync_repos(bat_path: Path) -> set[str] | None:
@@ -209,6 +219,12 @@ def main() -> int:
         default=Path.home() / ".gemini" / "sauvegarde_log.txt",
         help="Chemin du journal autosync.bat",
     )
+    parser.add_argument(
+        "--autosync-bat",
+        type=Path,
+        default=None,
+        help="Chemin explicite vers autosync.bat (defaut: config/autosync.bat)",
+    )
     args = parser.parse_args()
 
     projects_file = args.data_dir / "projects.json"
@@ -217,12 +233,13 @@ def main() -> int:
         return 1
 
     data = json.loads(projects_file.read_text(encoding="utf-8-sig"))
-    repos = [scan_repo(p) for p in data.get("projects", [])]
+    repos = [scan_repo(p) for p in data.get("projects", []) if not p.get("archived", False)]
 
+    bat_path = resolve_autosync_bat(args.autosync_log, args.autosync_bat)
     snapshot = {
         "schema_version": 1,
-        "generated_at": datetime.now(timezone.utc).isoformat(),
-        "autosync": read_autosync_alerts(args.autosync_log, active_repos=read_active_autosync_repos(args.autosync_log.parent / "autosync.bat")),
+        "generated_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
+        "autosync": read_autosync_alerts(args.autosync_log, active_repos=read_active_autosync_repos(bat_path)),
         "repositories": repos,
     }
 

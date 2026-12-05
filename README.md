@@ -1,2 +1,1 @@
-﻿# Pilotage Git - Code applicatif
-
+# Pilotage Git - Code applicatif

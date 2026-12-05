@@ -176,14 +176,99 @@
   display: none;
 }
 
-.scenario-group {
-  border-top: 1px solid var(--border-subtle);
-  padding-top: 12px;
+.scenario-columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
 }
 
-.scenario-group:first-child {
-  border-top: none;
-  padding-top: 0;
+.scenario-col {
+  min-width: 0;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.scenario-col--validation {
+  border-color: var(--border-val);
+}
+
+.scenario-col--master {
+  border-color: var(--border-master);
+}
+
+.scenario-col-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.scenario-group-block {
+  min-width: 0;
+}
+
+.scenario-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.scenario-step-btn {
+  height: auto;
+  min-height: 30px;
+  padding: 5px 10px;
+  white-space: normal;
+  text-align: left;
+  line-height: 1.35;
+}
+
+.scenario-step-btn[aria-pressed='true'] {
+  background: var(--badge-link-bg);
+  border-color: var(--border-accent);
+  color: var(--badge-link-text);
+}
+
+.scenario-preview {
+  margin-top: 12px;
+  padding: 12px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.scenario-preview-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.scenario-preview-meta {
+  min-width: 0;
+  flex: 1 1 240px;
+}
+
+.scenario-preview-title {
+  margin: 0 0 2px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.code-block--scroll {
+  white-space: pre;
+  word-break: normal;
+  overflow-x: auto;
+  max-width: 100%;
 }
 
 .kanban-col--drop {
@@ -240,7 +325,8 @@
   }
 
   .backlog-filters,
-  .journal-filters {
+  .journal-filters,
+  .scenario-columns {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -286,5 +372,12 @@
   button.ticket-title-btn,
   .repo-title-link {
     justify-content: flex-start;
+  }
+
+  summary.autosync-summary,
+  summary.journal-summary {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
   }
 }

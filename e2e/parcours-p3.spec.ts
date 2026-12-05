@@ -97,14 +97,39 @@ test.describe('Pilotage Git — Phase P3 (Mode Fixture isolé)', () => {
     const errors = attachConsoleErrorGuard(page);
     await page.goto(`${FIXTURE_URL}#/projet/pilotage-videos-site`);
 
-    // Vérifier scénarios PowerShell autonomes sans &&
-    const scenariosSection = page.getByRole('region', { name: /Scénarios PowerShell copiables/i });
+    // Vérifier Commandes PowerShell en 3 colonnes + zone unique sans && ni « autonomes »
+    const scenariosSection = page.getByRole('region', { name: 'Commandes PowerShell' });
     await expect(scenariosSection).toBeVisible();
-    await expect(scenariosSection.getByText(/sync_code\.bat/).first()).toBeVisible();
-    await expect(scenariosSection.getByText(/\$r="D:\\Antigravity\\Pilotage_Videos_site"/).first()).toBeVisible();
-    await expect(scenariosSection.getByText(/--port 5175 --strictPort/)).toBeVisible();
-    const scenarioText = await scenariosSection.innerText();
-    expect(scenarioText).not.toContain('&&');
+    await expect(scenariosSection.getByRole('heading', { name: 'Commandes PowerShell' })).toBeVisible();
+    await expect(scenariosSection.locator('.scenario-col')).toHaveCount(3);
+
+    const sectionText = await scenariosSection.innerText();
+    expect(sectionText.toLowerCase()).not.toContain('autonome');
+    expect(sectionText).not.toContain('&&');
+
+    const valCol = scenariosSection.locator('.scenario-col--validation');
+    const valButtons = valCol.getByRole('button');
+    await expect(valButtons).toHaveCount(3);
+    await expect(valButtons.nth(0)).toHaveText('1. Promouvoir dev → validation');
+    await expect(valButtons.nth(1)).toHaveText('2. Synchro Hub & snapshot');
+    await expect(valButtons.nth(2)).toHaveText('3. Lancer serveur (:5175)');
+    await expect(valButtons.nth(0)).toHaveAttribute('aria-pressed', 'true');
+
+    const preview = scenariosSection.locator('.scenario-preview');
+    await expect(preview).toHaveCount(1);
+    await expect(preview).toContainText('1. Promouvoir dev → validation');
+    await expect(preview).toContainText('$r="D:\\Antigravity\\Pilotage_Videos_site"');
+
+    await valButtons.nth(2).click();
+    await expect(valButtons.nth(2)).toHaveAttribute('aria-pressed', 'true');
+    await expect(preview).toContainText('--port 5175 --strictPort');
+
+    await scenariosSection.getByRole('button', { name: '2. Sauvegarder (sync_code.bat)' }).click();
+    await expect(preview).toContainText('sync_code.bat');
+    await expect(preview).toContainText('Envoie vos commits locaux de dev sur GitHub.');
+
+    await scenariosSection.getByRole('button', { name: '1. Annuler la dernière prod (revert)' }).click();
+    await expect(preview).toContainText('git -C $r revert --no-edit');
 
     // Archiver le projet puis contrôler le Portefeuille
     await page.getByRole('button', { name: 'Archiver', exact: true }).click();
@@ -142,6 +167,10 @@ test.describe('Pilotage Git — Phase P3 (Mode Fixture isolé)', () => {
       }
 
       if (vp.width === 390) {
+        const scenarioStepBtn = page.locator('button.scenario-step-btn').first();
+        const scenarioStepBox = await scenarioStepBtn.boundingBox();
+        expect(scenarioStepBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+
         await page.goto(`${FIXTURE_URL}#/backlog`);
         const archiveToggle = page.locator('label.backlog-archive-toggle');
         const toggleBox = await archiveToggle.boundingBox();

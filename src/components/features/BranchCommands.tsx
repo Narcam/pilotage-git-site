@@ -1,11 +1,16 @@
 import { useId, useState } from 'react';
-import { buildPromotionCommand, buildRecetteCommand, buildRollbackCommand } from '../../lib/commands';
+import {
+  buildBranchPromotionCommand,
+  buildBranchRecetteCommand,
+  buildBranchRollbackCommand,
+} from '../../lib/commands';
+import type { Project } from '../../lib/schemas';
 import { CommandBlock } from '../ui/CommandBlock';
 import { Tabs } from '../ui/Tabs';
 
 interface BranchCommandsProps {
+  project: Project;
   branch: string;
-  urlValidation: string | null;
   headShortHash: string | null;
 }
 
@@ -15,19 +20,19 @@ const TABS = [
   { id: 'rollback', label: 'Rollback' },
 ];
 
-/** Onglets de commandes copiables (Recette, Promotion, Rollback) : un seul panneau rendu à la fois. */
-export function BranchCommands({ branch, urlValidation, headShortHash }: BranchCommandsProps) {
+/** Onglets de commandes PowerShell copiables (Recette, Promotion, Rollback) pour le tiroir de branche. */
+export function BranchCommands({ project, branch, headShortHash }: BranchCommandsProps) {
   const [tab, setTab] = useState('recette');
   const prefix = useId();
-  const promotion = buildPromotionCommand(branch);
-  const rollback = buildRollbackCommand(headShortHash);
+  const promotion = buildBranchPromotionCommand(project, branch);
+  const rollback = buildBranchRollbackCommand(project, branch, headShortHash);
 
   return (
     <div className="flex flex-col gap-3">
       <Tabs label="Commandes de la branche" tabs={TABS} activeId={tab} onChange={setTab} idPrefix={prefix} />
       <div role="tabpanel" id={`${prefix}-panel-${tab}`} aria-labelledby={`${prefix}-tab-${tab}`}>
         {tab === 'recette' && (
-          <CommandBlock command={buildRecetteCommand(branch, urlValidation)} label="commande de recette locale" />
+          <CommandBlock command={buildBranchRecetteCommand(project, branch)} label="commande de recette locale" />
         )}
         {tab === 'promotion' &&
           (promotion ? (

@@ -76,5 +76,5 @@ export function findPortCollision(
  */
 export function buildValidationCommand(urlValidation: string | null | undefined, fallbackPort = DEFAULT_BASE_PORT): string {
   const port = extractLocalPort(urlValidation) ?? fallbackPort;
-  return `git checkout validation && npm run dev -- --port ${port} --strictPort`;
+  return `git checkout validation; npm run dev -- --port ${port} --strictPort`;
 }

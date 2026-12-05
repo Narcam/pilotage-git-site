@@ -8,10 +8,14 @@ export interface RepoView {
   isApp: boolean;
 }
 
-/** Associe chaque projet actif à son relevé Git et à son éventuelle alerte autosync active. */
-export function buildRepoViews(projects: readonly Project[], snapshot: GitSnapshot | null): RepoView[] {
+/** Associe chaque projet (actifs par défaut, ou incluant archivés) à son relevé Git et à son alerte autosync. */
+export function buildRepoViews(
+  projects: readonly Project[],
+  snapshot: GitSnapshot | null,
+  includeArchived = false,
+): RepoView[] {
   return projects
-    .filter((project) => !project.archived)
+    .filter((project) => includeArchived || !project.archived)
     .map((project) => ({
       project,
       repo: snapshot?.repositories.find((repo) => repo.project_id === project.id),

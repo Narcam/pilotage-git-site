@@ -84,7 +84,7 @@ export function ProjectHeader({ project, repo }: ProjectHeaderProps) {
         </div>
         {project.pilotage_path && (
           <div>
-            <dt className="drawer-section">Pilotage Hub</dt>
+            <dt className="drawer-section">Pilotage Hub (dépôt Git)</dt>
             <dd className="repo-path mono m-0">{project.pilotage_path}</dd>
           </div>
         )}

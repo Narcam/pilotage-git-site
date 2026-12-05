@@ -9,17 +9,8 @@ import { CopyButton } from '../ui/CopyButton';
 import { Modal } from '../ui/Modal';
 import { BranchCommands } from './BranchCommands';
 
-function DrawerBody({
-  target,
-  data,
-  now,
-  onNavigate,
-}: {
-  target: BranchTarget;
-  data: WorkspaceData;
-  now: Date;
-  onNavigate: () => void;
-}) {
+function DrawerBody({ target, data, now }: { target: BranchTarget; data: WorkspaceData; now: Date }) {
+  const ui = useUi();
   const project = data.projectsFile.projects.find((item) => item.id === target.projectId);
   if (!project) return <p className="dialog-body banner-sub">Projet introuvable.</p>;
 
@@ -34,6 +25,7 @@ function DrawerBody({
   const recetteUrl =
     target.branch === 'validation' ? project.url_validation : target.branch === 'master' ? project.url_prod : null;
   const isCurrent = repo?.current_branch === target.branch;
+  const defaultFrom = target.branch === 'validation' ? 'validation' : 'dev';
 
   return (
     <div className="dialog-body">
@@ -76,9 +68,20 @@ function DrawerBody({
         ) : (
           <p className="banner-sub">Aucun passage consigné pour cette branche.</p>
         )}
-        <Link to={`/projet/${project.id}`} className="repo-title-link text-xs" onClick={onNavigate}>
-          Ouvrir la fiche projet pour consigner un passage →
-        </Link>
+        <div className="mt-2 flex flex-wrap items-center gap-3">
+          {project.type === 'app-3-branches' && (
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => ui.open({ type: 'add-gate', projectId: project.id, defaultFromBranch: defaultFrom })}
+            >
+              Consigner un passage
+            </button>
+          )}
+          <Link to={`/projet/${project.id}`} className="repo-title-link text-xs" onClick={ui.close}>
+            Ouvrir la fiche projet →
+          </Link>
+        </div>
       </div>
 
       <div>
@@ -141,12 +144,8 @@ function DrawerBody({
       )}
 
       <div>
-        <h3 className="drawer-section">Commandes à copier</h3>
-        <BranchCommands
-          branch={target.branch}
-          urlValidation={project.url_validation}
-          headShortHash={branch?.head?.short_hash ?? null}
-        />
+        <h3 className="drawer-section">Commandes PowerShell à copier</h3>
+        <BranchCommands project={project} branch={target.branch} headShortHash={branch?.head?.short_hash ?? null} />
       </div>
       <p className="banner-sub">Lecture seule — aucune modification directe du dépôt Git.</p>
     </div>
@@ -155,7 +154,7 @@ function DrawerBody({
 
 /** Tiroir latéral de branche (Radix Dialog) : dernier verdict, commits, working tree, tickets, commandes. */
 export function BranchDrawer() {
-  const { active, close } = useUi();
+  const { active } = useUi();
   const { data, now } = useWorkspace();
   if (active?.type !== 'branch' || !data) return null;
 
@@ -166,7 +165,7 @@ export function BranchDrawer() {
       title={`${project?.name ?? 'Projet'} › ${active.target.branch}`}
       description="Détail en lecture seule de la branche : verdict, commits récents, working tree, tickets liés et commandes copiables."
     >
-      <DrawerBody target={active.target} data={data} now={now} onNavigate={close} />
+      <DrawerBody target={active.target} data={data} now={now} />
     </Modal>
   );
 }

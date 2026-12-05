@@ -70,10 +70,11 @@ test.describe('Pilotage Git — Phase P2 (Mode Fixture isolé)', () => {
     const errors = attachConsoleErrorGuard(page);
     await page.goto(`${FIXTURE_URL}#/projet/atelier-chasse-brume`);
 
+    const summary = page.getByRole('region', { name: 'Synthèse du dépôt' });
     await expect(page.getByRole('heading', { level: 1, name: 'Atelier_Chasse_Brume_site' })).toBeVisible();
-    await expect(page.getByText('D:\\Antigravity\\Atelier_Chasse_Brume_site')).toBeVisible();
-    await expect(page.getByText('D:\\Antigravity_Hub\\Le_Chasse_Brume\\Projets\\Chasse Brume - Atelier')).toBeVisible();
-    await expect(page.getByText('H:\\Mon Drive\\IA\\Le Chasse Brume\\Atelier_Drive\\Données')).toBeVisible();
+    await expect(summary.getByText('D:\\Antigravity\\Atelier_Chasse_Brume_site')).toBeVisible();
+    await expect(summary.getByText('D:\\Antigravity_Hub\\Le_Chasse_Brume\\Projets\\Chasse Brume - Atelier')).toBeVisible();
+    await expect(summary.getByText('H:\\Mon Drive\\IA\\Le Chasse Brume\\Atelier_Drive\\Données')).toBeVisible();
 
     await expect(page.getByText(/Recette \(validation\)/i)).toBeVisible();
     await expect(page.getByText(/Déployé \(master\)/i)).toBeVisible();
@@ -114,7 +115,7 @@ test.describe('Pilotage Git — Phase P2 (Mode Fixture isolé)', () => {
     await page.getByRole('button', { name: /\+?\s*Projet/i }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel(/Nom du projet/i).fill('Projet_Chemin_Invalide');
-    await dialog.getByLabel(/Chemin du dépôt Git/i).fill('toto');
+    await dialog.getByLabel(/Code \(dépôt Git\)/i).fill('toto');
     await dialog.getByRole('button', { name: 'Enregistrer' }).click();
 
     await expect(dialog.getByText(/chemin Windows valide/i)).toBeVisible();

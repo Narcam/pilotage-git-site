@@ -96,10 +96,10 @@ describe('portAllocator', () => {
 
   it('formate la commande de recette avec --strictPort', () => {
     expect(buildValidationCommand('http://localhost:5174')).toBe(
-      'git checkout validation && npm run dev -- --port 5174 --strictPort',
+      'git checkout validation; npm run dev -- --port 5174 --strictPort',
     );
     expect(buildValidationCommand(null)).toBe(
-      'git checkout validation && npm run dev -- --port 5173 --strictPort',
+      'git checkout validation; npm run dev -- --port 5173 --strictPort',
     );
   });
 });

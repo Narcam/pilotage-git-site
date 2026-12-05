@@ -1,17 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ZodError } from 'zod';
 import { WorkspaceContext, type WorkspaceContextValue } from '../../hooks/workspaceContext';
 import { DriveAuthError, DriveConflictError, type WritableDataFileName } from '../../lib/driveClient';
 import { DriveSetupError } from '../../lib/driveSource';
 import { createRuntime, storeFolderId } from '../../lib/runtime';
 import type { Gate, Project, Ticket } from '../../lib/schemas';
 import { createTabSync, type TabSyncHandle } from '../../lib/tabSync';
+import { formatTimeHms, toWorkspaceMessage } from '../../lib/workspaceHelpers';
 import type { ConflictInfo, DriveMetaPair, LoadStatus, MutationResult, WorkspaceData } from '../../types';
-
-function toMessage(error: unknown): string {
-  if (error instanceof ZodError) return 'Un fichier Drive ne respecte pas le schéma attendu.';
-  return error instanceof Error ? error.message : 'Erreur inconnue.';
-}
 
 /** Charge les 4 JSON, protège le brouillon local (BroadcastChannel + preflight Drive) et expose l'état. */
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
@@ -21,27 +16,30 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<WorkspaceData | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [conflict, setConflict] = useState<ConflictInfo | null>(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [lastRefreshedAt, setLastRefreshedAt] = useState<string | null>(null);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
   const dataRef = useRef<WorkspaceData | null>(null);
   const draftActiveRef = useRef(false);
   const draftRef = useRef<string | null>(null);
   const tabSyncRef = useRef<TabSyncHandle | null>(null);
 
+  const applyLoaded = useCallback((next: WorkspaceData) => {
+    dataRef.current = next;
+    setData(next);
+    setErrorMessage(null);
+    setRefreshError(null);
+    setStatus(next.projectsFile.projects.length > 0 ? 'success' : 'empty');
+  }, []);
+
   const fetchData = useCallback(
     (options?: { retry?: boolean; silent?: boolean }): Promise<void> =>
-      source.load({ retry: options?.retry }).then(
-        (next) => {
-          dataRef.current = next;
-          setData(next);
-          setErrorMessage(null);
-          setStatus(next.projectsFile.projects.some((project) => !project.archived) ? 'success' : 'empty');
-        },
-        (error: unknown) => {
-          if (options?.silent && dataRef.current) return;
-          setErrorMessage(toMessage(error));
-          setStatus(error instanceof DriveAuthError || error instanceof DriveSetupError ? 'signed_out' : 'error');
-        },
-      ),
-    [source],
+      source.load({ retry: options?.retry }).then(applyLoaded, (error: unknown) => {
+        if (options?.silent && dataRef.current) return;
+        setErrorMessage(toWorkspaceMessage(error));
+        setStatus(error instanceof DriveAuthError || error instanceof DriveSetupError ? 'signed_out' : 'error');
+      }),
+    [applyLoaded, source],
   );
 
   useEffect(() => {
@@ -71,10 +69,26 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     void fetchData({ retry: true });
   }, [fetchData]);
 
-  const reloadFromDrive = useCallback(() => {
+  const reloadFromDrive = useCallback(async (): Promise<MutationResult> => {
     setConflict(null);
-    void fetchData({ silent: true });
-  }, [fetchData]);
+    setRefreshError(null);
+    setIsRefreshing(true);
+    try {
+      const next = await source.load({ retry: true });
+      applyLoaded(next);
+      setLastRefreshedAt(formatTimeHms(new Date()));
+      return { ok: true };
+    } catch (error) {
+      const isAuthIssue = error instanceof DriveAuthError || error instanceof DriveSetupError;
+      const message = isAuthIssue
+        ? 'Session Google Drive expirée ou non autorisée : reconnectez-vous dans Paramètres.'
+        : toWorkspaceMessage(error);
+      setRefreshError(message);
+      return { ok: false, message };
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [applyLoaded, source]);
 
   const commitMutation = useCallback(
     async (
@@ -85,9 +99,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       if (!current) return { ok: false, message: 'Données non chargées : réessayez après le chargement.' };
       try {
         const { next, meta } = await persist(current);
-        dataRef.current = next;
-        setData(next);
-        setStatus(next.projectsFile.projects.some((item) => !item.archived) ? 'success' : 'empty');
+        applyLoaded(next);
         setConflict(null);
         tabSyncRef.current?.notifyFileUpdated(fileName, meta.headRevisionId);
         return { ok: true };
@@ -96,10 +108,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           setConflict({ kind: 'preflight', fileName: error.fileName });
           return { ok: false, message: 'Une version plus récente existe sur Drive : votre brouillon est conservé.' };
         }
-        return { ok: false, message: toMessage(error) };
+        return { ok: false, message: toWorkspaceMessage(error) };
       }
     },
-    [],
+    [applyLoaded],
   );
 
   const addProject = useCallback(
@@ -149,7 +161,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       try {
         await auth.signIn();
       } catch (error) {
-        return toMessage(error);
+        return toWorkspaceMessage(error);
       }
       setStatus('loading');
       void fetchData();
@@ -170,12 +182,13 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const value = useMemo<WorkspaceContextValue>(
     () => ({
       status, data, errorMessage, isFixture: source.kind === 'fixture', now: source.now(), auth, conflict,
-      retry, reloadFromDrive, dismissConflict, connectDrive, addProject, updateProject, saveTickets, addGate,
-      setDraftActive, setDraftSnapshot, getDraftSnapshot,
+      isRefreshing, lastRefreshedAt, refreshError, retry, reloadFromDrive, dismissConflict, connectDrive,
+      addProject, updateProject, saveTickets, addGate, setDraftActive, setDraftSnapshot, getDraftSnapshot,
     }),
     [
-      status, data, errorMessage, source, auth, conflict, retry, reloadFromDrive, dismissConflict, connectDrive,
-      addProject, updateProject, saveTickets, addGate, setDraftActive, setDraftSnapshot, getDraftSnapshot,
+      status, data, errorMessage, source, auth, conflict, isRefreshing, lastRefreshedAt, refreshError,
+      retry, reloadFromDrive, dismissConflict, connectDrive, addProject, updateProject, saveTickets, addGate,
+      setDraftActive, setDraftSnapshot, getDraftSnapshot,
     ],
   );
 

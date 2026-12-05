@@ -1,5 +1,12 @@
 import type { Project, TicketPriority, TicketType } from '../../lib/schemas';
-import { TICKET_PRIORITY_LABELS, TICKET_TYPE_LABELS, type TicketFilters } from '../../lib/tickets';
+import {
+  GENERAL_PROJECT_ID,
+  GENERAL_PROJECT_LABEL,
+  TICKET_PRIORITY_LABELS,
+  TICKET_TYPE_LABELS,
+  type TicketCategoryFilter,
+  type TicketFilters,
+} from '../../lib/tickets';
 
 interface BacklogFiltersProps {
   filters: TicketFilters;
@@ -7,10 +14,25 @@ interface BacklogFiltersProps {
   onChange: (next: TicketFilters) => void;
 }
 
-/** Barre de filtres du Backlog : projet, type, priorité et affichage des tickets archivés. */
+/** Barre de filtres du Backlog : catégorie, projet (dont Général), type, priorité et archivés. */
 export function BacklogFilters({ filters, projects, onChange }: BacklogFiltersProps) {
   return (
     <div className="backlog-filters" role="region" aria-label="Filtres du backlog">
+      <div className="field">
+        <label htmlFor="filter-category">Catégorie</label>
+        <select
+          id="filter-category"
+          className="select"
+          value={filters.category}
+          onChange={(e) => onChange({ ...filters, category: e.target.value as TicketCategoryFilter })}
+        >
+          <option value="all">Tous</option>
+          <option value="general">Général</option>
+          <option value="apps">Apps (3 branches)</option>
+          <option value="mono">Mono-branche</option>
+        </select>
+      </div>
+
       <div className="field">
         <label htmlFor="filter-project">Projet</label>
         <select
@@ -20,6 +42,7 @@ export function BacklogFilters({ filters, projects, onChange }: BacklogFiltersPr
           onChange={(e) => onChange({ ...filters, projectId: e.target.value })}
         >
           <option value="all">Tous les projets</option>
+          <option value={GENERAL_PROJECT_ID}>{GENERAL_PROJECT_LABEL}</option>
           {projects.map((project) => (
             <option key={project.id} value={project.id}>
               {project.name}

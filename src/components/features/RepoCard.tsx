@@ -26,9 +26,12 @@ export function RepoCard({ view }: { view: RepoView }) {
         <Link to={`/projet/${project.id}`} className="repo-title-link">
           {project.name}
         </Link>
-        <span className={`badge ${isApp ? 'badge--link' : 'badge--neutral'}`}>
-          {isApp ? 'APP · 3 BRANCHES' : project.autosync ? 'Mono-branche · autosync.bat' : 'Mono-branche'}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          {project.archived && <span className="badge badge--alert">Archivé</span>}
+          <span className={`badge ${isApp ? 'badge--link' : 'badge--neutral'}`}>
+            {isApp ? 'APP · 3 BRANCHES' : project.autosync ? 'Mono-branche · autosync.bat' : 'Mono-branche'}
+          </span>
+        </div>
       </div>
       {project.data_path && <p className="repo-path">Données : {project.data_path}</p>}
 

@@ -7,7 +7,7 @@ import type { ProjectType } from '../../lib/schemas';
 import { Field } from '../ui/Field';
 import { ConflictBanner } from './ConflictBanner';
 
-/** Formulaire « + Projet » : port libre pré-rempli, validation stricte Windows, import project_config.json. */
+/** Formulaire « + Projet » : champs empilés en 1 colonne (3 chemins puis 2 URLs) + import project_config.json. */
 export function AddProjectForm() {
   const workspace = useWorkspace();
   const ui = useUi();
@@ -31,9 +31,9 @@ export function AddProjectForm() {
     type: `${uid}-type`,
     path: `${uid}-path`,
     pilotage: `${uid}-pilotage`,
+    data: `${uid}-data`,
     url: `${uid}-url`,
     prod: `${uid}-prod`,
-    data: `${uid}-data`,
     cfg: `${uid}-cfg`,
   };
 
@@ -96,36 +96,34 @@ export function AddProjectForm() {
         <div className="field">
           <label htmlFor={ids.cfg}>Importer .agents/project_config.json (optionnel)</label>
           <input id={ids.cfg} type="file" accept=".json,application/json" className="input" onChange={handleImportConfig} />
+          <p className="banner-sub">
+            Sélectionnez le fichier <span className="mono">.agents/project_config.json</span> du dossier Hub du projet pour pré-remplir automatiquement les 3 chemins et le port local.
+          </p>
           {importNote && <p className="field-ok">{importNote}</p>}
         </div>
         <Field id={ids.name} label="Nom du projet">
           <input id={ids.name} className="input" value={draft.name} onChange={(e) => update({ name: e.target.value })} />
         </Field>
         <Field id={ids.type} label="Type de dépôt">
-          <select
-            id={ids.type}
-            className="select"
-            value={draft.type}
-            onChange={(e) => update({ type: e.target.value as ProjectType })}
-          >
+          <select id={ids.type} className="select" value={draft.type} onChange={(e) => update({ type: e.target.value as ProjectType })}>
             <option value="app-3-branches">App · 3 branches (dev / validation / master)</option>
             <option value="mono-branche">Mono-branche (master)</option>
           </select>
         </Field>
-        <Field id={ids.path} label="Chemin du dépôt Git" hint="Ex. D:\\Antigravity\\Mon_Site ou %USERPROFILE%\\...">
+        <Field id={ids.path} label="Code (dépôt Git)" hint="Ex. D:\\Antigravity\\Mon_Site ou %USERPROFILE%\\...">
           <input id={ids.path} className="input mono" value={draft.localPath} onChange={(e) => update({ localPath: e.target.value })} />
         </Field>
         {isApp && (
+          <Field id={ids.pilotage} label="Pilotage Hub (dépôt Git)" hint="Optionnel — ex. D:\\Antigravity_Hub\\Mon_Projet">
+            <input id={ids.pilotage} className="input mono" value={draft.pilotagePath ?? ''} onChange={(e) => update({ pilotagePath: e.target.value })} />
+          </Field>
+        )}
+        <Field id={ids.data} label="Données Drive" hint="Optionnel — ex. H:\\Mon Drive\\IA\\Mon_Projet\\Données">
+          <input id={ids.data} className="input mono" value={draft.dataPath} onChange={(e) => update({ dataPath: e.target.value })} />
+        </Field>
+        {isApp && (
           <>
-            <Field id={ids.pilotage} label="Chemin de pilotage (pilotage_path, optionnel)">
-              <input
-                id={ids.pilotage}
-                className="input mono"
-                value={draft.pilotagePath ?? ''}
-                onChange={(e) => update({ pilotagePath: e.target.value })}
-              />
-            </Field>
-            <Field id={ids.url} label="URL de validation locale" hint={`Premier port libre proposé : ${getNextFreePort(projects)}`}>
+            <Field id={ids.url} label="URL de recette locale" hint={`Premier port libre proposé : ${getNextFreePort(projects)}`}>
               <input
                 id={ids.url}
                 className="input mono"
@@ -139,19 +137,11 @@ export function AddProjectForm() {
                 </p>
               )}
             </Field>
-            <Field id={ids.prod} label="URL de production (url_prod, optionnel)">
-              <input
-                id={ids.prod}
-                className="input mono"
-                value={draft.urlProd ?? ''}
-                onChange={(e) => update({ urlProd: e.target.value })}
-              />
+            <Field id={ids.prod} label="URL de production" hint="Optionnel — URL publique GitHub Pages">
+              <input id={ids.prod} className="input mono" value={draft.urlProd ?? ''} onChange={(e) => update({ urlProd: e.target.value })} />
             </Field>
           </>
         )}
-        <Field id={ids.data} label="Chemin des données (data_path, optionnel)">
-          <input id={ids.data} className="input mono" value={draft.dataPath} onChange={(e) => update({ dataPath: e.target.value })} />
-        </Field>
         {error && (
           <p className="field-error" role="alert">
             {error}

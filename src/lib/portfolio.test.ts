@@ -16,9 +16,10 @@ describe('portfolio', () => {
     expect(alerts[0]?.alert?.level).toBe('CONFLIT');
   });
 
-  it('ignore les projets archivés et tolère l absence de snapshot', () => {
+  it('ignore les projets archivés par défaut mais les inclut si demandé', () => {
     const archived = FIXTURE_PROJECTS_FILE.projects.map((p) => ({ ...p, archived: true }));
     expect(buildRepoViews(archived, null)).toEqual([]);
+    expect(buildRepoViews(archived, null, true)).toHaveLength(8);
     expect(buildRepoViews(FIXTURE_PROJECTS_FILE.projects, null)[0]?.repo).toBeUndefined();
   });
 });

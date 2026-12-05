@@ -11,8 +11,11 @@ export interface WorkspaceContextValue {
   now: Date;
   auth: DriveAuth;
   conflict: ConflictInfo | null;
+  isRefreshing: boolean;
+  lastRefreshedAt: string | null;
+  refreshError: string | null;
   retry: () => void;
-  reloadFromDrive: () => void;
+  reloadFromDrive: () => Promise<MutationResult>;
   dismissConflict: () => void;
   connectDrive: (folderId: string) => Promise<string | null>;
   addProject: (project: Project) => Promise<MutationResult>;

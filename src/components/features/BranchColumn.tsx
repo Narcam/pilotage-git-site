@@ -1,11 +1,9 @@
 import { formatAge } from '../../lib/freshness';
-import type { BranchSnapshot, Project, RepositorySnapshot } from '../../lib/schemas';
-import { BranchCommands } from './BranchCommands';
+import type { BranchSnapshot, RepositorySnapshot } from '../../lib/schemas';
 
 interface BranchColumnProps {
   branch: string;
   snapshot: BranchSnapshot | undefined;
-  project: Project;
   repo: RepositorySnapshot | undefined;
   now: Date;
   panelId: string;
@@ -22,7 +20,6 @@ const BRANCH_META: Record<string, { role: string; cardClass: string; badgeClass:
 export function BranchColumn({
   branch,
   snapshot,
-  project,
   repo,
   now,
   panelId,
@@ -84,7 +81,7 @@ export function BranchColumn({
         )}
       </div>
 
-      <div className="mb-3">
+      <div className="mb-1">
         <h3 className="drawer-section">Working tree</h3>
         {!isCurrent ? (
           <p className="banner-sub">Branche non extraite.</p>
@@ -100,12 +97,6 @@ export function BranchColumn({
           </ul>
         )}
       </div>
-
-      <BranchCommands
-        branch={branch}
-        urlValidation={project.url_validation}
-        headShortHash={snapshot?.head?.short_hash ?? null}
-      />
     </article>
   );
 }

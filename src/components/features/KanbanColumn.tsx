@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import type { Project, Ticket, TicketPriority, TicketStatus, TicketType } from '../../lib/schemas';
-import { TICKET_PRIORITY_LABELS, TICKET_STATUSES, TICKET_TYPE_LABELS } from '../../lib/tickets';
+import type { Project, Ticket, TicketStatus } from '../../lib/schemas';
+import { GENERAL_PROJECT_ID, GENERAL_PROJECT_LABEL } from '../../lib/tickets';
+import { TicketCard } from './TicketCard';
 
 interface KanbanColumnProps {
   status: TicketStatus;
@@ -9,6 +10,7 @@ interface KanbanColumnProps {
   hiddenOnMobile: boolean;
   tickets: readonly Ticket[];
   projects: readonly Project[];
+  allProjects: readonly Project[];
   defaultProjectId: string;
   isAdding: boolean;
   onStartAdd: () => void;
@@ -18,20 +20,7 @@ interface KanbanColumnProps {
   onQuickAdd: (status: TicketStatus, title: string, projectId: string) => Promise<boolean>;
 }
 
-const PRIORITY_BADGE: Record<TicketPriority, string> = {
-  critique: 'badge--alert',
-  haute: 'badge--val',
-  normale: 'badge--link',
-  basse: 'badge--neutral',
-};
-
-const TYPE_BADGE: Record<TicketType, string> = {
-  bug: 'badge--alert',
-  evolution: 'badge--dev',
-  dette: 'badge--neutral',
-};
-
-/** Colonne Kanban : cartes déplaçables (sélecteur accessible + drag HTML5) et ajout rapide en pied de colonne. */
+/** Colonne Kanban : cartes déplaçables et ajout rapide (incluant le projet virtuel Général). */
 export function KanbanColumn({
   status,
   label,
@@ -39,6 +28,7 @@ export function KanbanColumn({
   hiddenOnMobile,
   tickets,
   projects,
+  allProjects,
   defaultProjectId,
   isAdding,
   onStartAdd,
@@ -60,8 +50,6 @@ export function KanbanColumn({
       inputRef.current?.focus();
     }
   }, [isAdding, hiddenOnMobile]);
-
-  const projectName = (id: string) => projects.find((item) => item.id === id)?.name ?? id;
 
   const submitQuickAdd = async (event: FormEvent) => {
     event.preventDefault();
@@ -101,50 +89,7 @@ export function KanbanColumn({
 
       <div className="flex flex-col gap-2">
         {tickets.map((ticket) => (
-          <article
-            key={ticket.id}
-            className="ticket-card"
-            draggable
-            onDragStart={(event) => event.dataTransfer.setData('text/plain', ticket.id)}
-          >
-            <div className="flex w-full items-center justify-between gap-2">
-              <span className="badge badge--link mono">{ticket.id}</span>
-              <div className="flex items-center gap-1">
-                <span className={`badge ${TYPE_BADGE[ticket.type]}`}>{TICKET_TYPE_LABELS[ticket.type]}</span>
-                <span className={`badge ${PRIORITY_BADGE[ticket.priority]}`}>
-                  {TICKET_PRIORITY_LABELS[ticket.priority]}
-                </span>
-              </div>
-            </div>
-
-            <button type="button" className="ticket-title-btn" onClick={() => onOpen(ticket.id)}>
-              {ticket.title}
-            </button>
-
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="banner-sub truncate">{projectName(ticket.project_id)}</span>
-              {ticket.archived && <span className="badge badge--alert">Archivé</span>}
-            </div>
-
-            {(ticket.linked_branch || ticket.linked_commit) && (
-              <div className="mono banner-sub">
-                {[ticket.linked_branch, ticket.linked_commit].filter(Boolean).join(' @ ')}
-              </div>
-            )}
-
-            <select
-              className="select kanban-move-select"
-              aria-label={`Déplacer ${ticket.id} vers une colonne`}
-              value={ticket.status}
-              onChange={(event) => void onMove(ticket.id, event.target.value as TicketStatus)}
-            >
-              {TICKET_STATUSES.map((col) => (
-                <option key={col.id} value={col.id}>
-                  {col.label}
-                </option>
-              ))}
-            </select>
-          </article>
+          <TicketCard key={ticket.id} ticket={ticket} projects={allProjects} onOpen={onOpen} onMove={onMove} />
         ))}
       </div>
 
@@ -164,6 +109,7 @@ export function KanbanColumn({
             value={projectId}
             onChange={(e) => setSelectedProjectId(e.target.value)}
           >
+            <option value={GENERAL_PROJECT_ID}>{GENERAL_PROJECT_LABEL}</option>
             {projects.map((project) => (
               <option key={project.id} value={project.id}>
                 {project.name}

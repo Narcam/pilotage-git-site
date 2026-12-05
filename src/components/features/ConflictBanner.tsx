@@ -31,7 +31,7 @@ export function ConflictBanner() {
         <button
           type="button"
           className="btn btn-primary"
-          onClick={reloadFromDrive}
+          onClick={() => void reloadFromDrive()}
         >
           Recharger la version Drive
         </button>

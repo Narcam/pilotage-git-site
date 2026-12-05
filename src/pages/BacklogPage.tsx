@@ -9,6 +9,7 @@ import { useUi } from '../hooks/useUi';
 import { useWorkspace } from '../hooks/useWorkspace';
 import type { TicketStatus } from '../lib/schemas';
 import {
+  GENERAL_PROJECT_ID,
   TICKET_STATUSES,
   createTicket,
   filterTickets,
@@ -25,6 +26,7 @@ function BacklogContent({ data }: { data: WorkspaceData }) {
 
   const [filters, setFilters] = useState<TicketFilters>({
     projectId: initialProject,
+    category: 'all',
     type: 'all',
     priority: 'all',
     showArchived: false,
@@ -34,9 +36,15 @@ function BacklogContent({ data }: { data: WorkspaceData }) {
   const [mutationError, setMutationError] = useState<string | null>(null);
   const prefix = useId();
 
-  const projects = data.projectsFile.projects.filter((project) => !project.archived);
-  const filtered = filterTickets(data.ticketsFile.tickets, filters);
-  const defaultProjectId = filters.projectId !== 'all' ? filters.projectId : (projects[0]?.id ?? '');
+  const allProjects = data.projectsFile.projects;
+  const activeProjects = allProjects.filter((project) => !project.archived);
+  const filtered = filterTickets(data.ticketsFile.tickets, filters, allProjects);
+  const defaultProjectId =
+    filters.projectId !== 'all'
+      ? filters.projectId
+      : filters.category === 'general'
+        ? GENERAL_PROJECT_ID
+        : (activeProjects[0]?.id ?? GENERAL_PROJECT_ID);
 
   const handleFilterChange = (next: TicketFilters) => {
     setFilters(next);
@@ -64,7 +72,7 @@ function BacklogContent({ data }: { data: WorkspaceData }) {
 
   return (
     <>
-      <BacklogFilters filters={filters} projects={projects} onChange={handleFilterChange} />
+      <BacklogFilters filters={filters} projects={activeProjects} onChange={handleFilterChange} />
       {mutationError && (
         <p className="field-error mb-3" role="alert">
           {mutationError}
@@ -93,7 +101,8 @@ function BacklogContent({ data }: { data: WorkspaceData }) {
             panelId={`${prefix}-panel-${col.id}`}
             hiddenOnMobile={activeTab !== col.id}
             tickets={filtered.filter((ticket) => ticket.status === col.id)}
-            projects={projects}
+            projects={activeProjects}
+            allProjects={allProjects}
             defaultProjectId={defaultProjectId}
             isAdding={addingStatus === col.id}
             onStartAdd={() => setAddingStatus(col.id)}
@@ -117,7 +126,7 @@ function BacklogContent({ data }: { data: WorkspaceData }) {
   );
 }
 
-/** Écran 3 — Backlog / Kanban (`/#/backlog`) : 4 colonnes, filtres, ajout rapide et Side-Peek. */
+/** Écran 3 — Backlog / Kanban (`/#/backlog`) : 4 colonnes, filtres, projet virtuel Général et Side-Peek. */
 export function BacklogPage() {
   return (
     <div>

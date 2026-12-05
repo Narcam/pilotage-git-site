@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FIXTURE_GATES_FILE } from './fixtureData';
-import { createGate, getLatestBranchGate, getProjectGates, nextGateId, verdictBadgeClass } from './gates';
+import { createGate, filterJournalGates, getLatestBranchGate, getProjectGates, nextGateId, verdictBadgeClass } from './gates';
 
 describe('gates', () => {
   const existing = FIXTURE_GATES_FILE.gates;
@@ -44,5 +44,24 @@ describe('gates', () => {
     expect(verdictBadgeClass('NO-GO')).toBe('badge--alert');
     expect(verdictBadgeClass('REFUSE')).toBe('badge--alert');
     expect(verdictBadgeClass('EN_ATTENTE')).toBe('badge--val');
+  });
+
+  it('filtre le Journal par verdict, projet et état archivé en ordre décroissant', () => {
+    const withArchived = [{ ...existing[0]!, id: 'G-99', archived: true }, ...existing];
+    expect(
+      filterJournalGates(withArchived, { verdict: 'all', projectId: 'all', showArchived: false }).map((g) => g.id),
+    ).toEqual(['G-04', 'G-01', 'G-03', 'G-02']);
+
+    expect(
+      filterJournalGates(withArchived, { verdict: 'all', projectId: 'all', showArchived: true }).map((g) => g.id),
+    ).toEqual(['G-99', 'G-04', 'G-01', 'G-03', 'G-02']);
+
+    expect(
+      filterJournalGates(withArchived, { verdict: 'NO-GO', projectId: 'all', showArchived: false }).map((g) => g.id),
+    ).toEqual(['G-03']);
+
+    expect(
+      filterJournalGates(withArchived, { verdict: 'pending_recette', projectId: 'atelier-chasse-brume', showArchived: false }).map((g) => g.id),
+    ).toEqual(['G-04']);
   });
 });

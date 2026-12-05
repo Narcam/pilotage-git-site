@@ -46,7 +46,7 @@ export type ActiveDialog =
   | { type: 'settings' }
   | { type: 'branch'; target: BranchTarget }
   | { type: 'ticket'; ticketId: string }
-  | { type: 'add-gate'; projectId: string; defaultFromBranch?: 'dev' | 'validation' }
+  | { type: 'add-gate'; projectId?: string; defaultFromBranch?: 'dev' | 'validation' }
   | { type: 'inspect'; repoName: string };
 
 export type MutationResult = { ok: true } | { ok: false; message: string };

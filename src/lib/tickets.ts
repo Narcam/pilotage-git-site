@@ -2,11 +2,17 @@ import {
   TicketSchema,
   type CommitSummary,
   type GitSnapshot,
+  type Project,
   type Ticket,
   type TicketPriority,
   type TicketStatus,
   type TicketType,
 } from './schemas';
+
+export const GENERAL_PROJECT_ID = 'general';
+export const GENERAL_PROJECT_LABEL = 'Général';
+
+export type TicketCategoryFilter = 'all' | 'general' | 'apps' | 'mono';
 
 export const TICKET_STATUSES: readonly { id: TicketStatus; label: string }[] = [
   { id: 'a_faire', label: 'À faire' },
@@ -30,9 +36,16 @@ export const TICKET_PRIORITY_LABELS: Record<TicketPriority, string> = {
 
 export interface TicketFilters {
   projectId: string;
+  category: TicketCategoryFilter;
   type: TicketType | 'all';
   priority: TicketPriority | 'all';
   showArchived: boolean;
+}
+
+/** Retourne le libellé lisible d'un projet (gère le projet virtuel `general`). */
+export function getTicketProjectLabel(projectId: string, projects: readonly Project[]): string {
+  if (projectId === GENERAL_PROJECT_ID) return GENERAL_PROJECT_LABEL;
+  return projects.find((item) => item.id === projectId)?.name ?? projectId;
 }
 
 export interface CreateTicketInput {
@@ -85,11 +98,24 @@ export function updateTicketInList(
   );
 }
 
-/** Filtre les tickets par projet, type, priorité et état d'archivage. */
-export function filterTickets(tickets: readonly Ticket[], filters: TicketFilters): Ticket[] {
+/** Filtre les tickets par projet, catégorie, type, priorité et état d'archivage. */
+export function filterTickets(
+  tickets: readonly Ticket[],
+  filters: TicketFilters,
+  projects: readonly Project[] = [],
+): Ticket[] {
   return tickets.filter((ticket) => {
     if (!filters.showArchived && ticket.archived) return false;
     if (filters.projectId !== 'all' && ticket.project_id !== filters.projectId) return false;
+    if (filters.category === 'general' && ticket.project_id !== GENERAL_PROJECT_ID) return false;
+    if (filters.category === 'apps') {
+      const match = projects.find((p) => p.id === ticket.project_id);
+      if (!match || match.type !== 'app-3-branches') return false;
+    }
+    if (filters.category === 'mono') {
+      const match = projects.find((p) => p.id === ticket.project_id);
+      if (!match || match.type !== 'mono-branche') return false;
+    }
     if (filters.type !== 'all' && ticket.type !== filters.type) return false;
     if (filters.priority !== 'all' && ticket.priority !== filters.priority) return false;
     return true;

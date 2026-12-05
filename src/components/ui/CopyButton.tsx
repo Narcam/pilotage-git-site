@@ -5,7 +5,7 @@ import { Icon } from './Icon';
 interface CopyButtonProps {
   value: string;
   label?: string;
-  ariaLabel: string;
+  ariaLabel?: string;
   className?: string;
 }
 

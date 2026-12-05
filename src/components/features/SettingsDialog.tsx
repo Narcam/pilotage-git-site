@@ -6,6 +6,29 @@ import { readStoredFolderId } from '../../lib/runtime';
 import { Field } from '../ui/Field';
 import { Modal } from '../ui/Modal';
 
+function switchFixtureMode(enableFixture: boolean) {
+  const url = new URL(window.location.href);
+  if (enableFixture) {
+    url.searchParams.set('fixture', '1');
+  } else {
+    url.searchParams.delete('fixture');
+    url.searchParams.delete('stale');
+    url.searchParams.delete('state');
+  }
+  window.location.assign(url.toString());
+}
+
+function ShortcutsReminder() {
+  return (
+    <div className="commit-box m-0 flex flex-col gap-1">
+      <h3 className="drawer-section m-0">Raccourcis clavier</h3>
+      <p className="banner-sub">
+        <kbd className="kbd">Ctrl+K</kbd> Palette de commandes · <kbd className="kbd">Échap</kbd> Fermer la fenêtre ou le tiroir
+      </p>
+    </div>
+  );
+}
+
 function DriveSettings() {
   const workspace = useWorkspace();
   const ui = useUi();
@@ -13,6 +36,7 @@ function DriveSettings() {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const inputId = useId();
+  const isConnected = Boolean(workspace.auth.getToken());
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -32,22 +56,20 @@ function DriveSettings() {
   return (
     <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
       <div className="dialog-body">
-        <p className="banner-sub">
-          Connexion OAuth 2.0 à Google Drive v3 (lecture de projects.json, tickets.json, gates.json et
-          git_snapshot.json ; écriture limitée aux trois premiers).
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className={`badge ${isConnected ? 'badge--master' : 'badge--val'}`}>
+            {isConnected ? 'Google Drive : connecté' : 'Google Drive : non connecté'}
+          </span>
+          <button type="button" className="btn btn-sm" onClick={() => switchFixtureMode(true)}>
+            Activer le mode Démo (?fixture=1)
+          </button>
+        </div>
         <Field
           id={inputId}
           label="Identifiant du dossier Drive « Données »"
-          hint="Collez l'identifiant du dossier Google Drive ou son URL complète (https://drive.google.com/drive/folders/...). En cas d'erreur 404, vérifiez cet identifiant."
+          hint="Collez l'identifiant du dossier Google Drive ou son URL complète (https://drive.google.com/drive/folders/...)."
         >
-          <input
-            id={inputId}
-            className="input mono"
-            autoComplete="off"
-            value={folderId}
-            onChange={(e) => setFolderId(e.target.value)}
-          />
+          <input id={inputId} className="input mono" autoComplete="off" value={folderId} onChange={(e) => setFolderId(e.target.value)} />
         </Field>
         {!workspace.auth.isConfigured && (
           <p className="field-error" role="alert">
@@ -59,6 +81,7 @@ function DriveSettings() {
             {error}
           </p>
         )}
+        <ShortcutsReminder />
       </div>
       <div className="dialog-foot">
         <button type="button" className="btn" onClick={ui.close}>
@@ -73,16 +96,30 @@ function DriveSettings() {
 }
 
 export function SettingsDialog() {
-  const { active } = useUi();
+  const { active, close } = useUi();
   const { isFixture } = useWorkspace();
   if (active?.type !== 'settings') return null;
 
   return (
-    <Modal title="Paramètres" description="Connexion à Google Drive et mode de données.">
+    <Modal title="Paramètres" description="Connexion à Google Drive, mode Démo/Fixture et raccourcis clavier.">
       {isFixture ? (
-        <p className="dialog-body banner-sub">
-          Mode Fixture actif (?fixture=1) : données simulées au 28/11/2026 18 h 15, aucune connexion Google Drive.
-        </p>
+        <div className="dialog-body">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="badge badge--link">Mode Démo / Fixture actif (?fixture=1)</span>
+            <button type="button" className="btn btn-sm" onClick={() => switchFixtureMode(false)}>
+              Quitter le mode Démo (Google Drive)
+            </button>
+          </div>
+          <p className="banner-sub">
+            Données simulées au 28/11/2026 18 h 15 dans localStorage, aucune connexion Google Drive requise.
+          </p>
+          <ShortcutsReminder />
+          <div className="flex justify-end">
+            <button type="button" className="btn" onClick={close}>
+              Fermer
+            </button>
+          </div>
+        </div>
       ) : (
         <DriveSettings />
       )}

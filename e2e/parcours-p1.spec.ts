@@ -34,7 +34,7 @@ test.describe('Pilotage Git — Porte V1 (Mode Fixture isolé)', () => {
 
     // 1. Titre sémantique h1 et bandeau CONFLIT prioritaire sans masquer les 8 dépôts
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await expect(page.getByText(/CONFLIT/i)).toBeVisible();
+    await expect(page.getByText(/CONFLIT/i).first()).toBeVisible();
     await expect(page.getByText(/ChasseBrumeProjets/i).first()).toBeVisible();
     await expect(page.getByText(/Atelier_Chasse_Brume_site/i).first()).toBeVisible();
     await expect(page.getByText(/Pilotage_Git_site/i).first()).toBeVisible();
@@ -75,12 +75,12 @@ test.describe('Pilotage Git — Porte V1 (Mode Fixture isolé)', () => {
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
 
-    const urlValidationInput = dialog.getByLabel(/URL.*validation|Port.*validation/i);
+    const urlValidationInput = dialog.getByLabel(/URL de recette locale/i);
     await expect(urlValidationInput).toHaveValue('http://localhost:5176');
 
     // 2. Tester les collisions sur 5173, 5174 et 5175 puis corriger vers 5176 et persister
     await dialog.getByLabel(/Nom/i).fill('Nouvelle_App_Test_site');
-    await dialog.getByLabel(/Chemin du dépôt Git/i).fill('D:\\Antigravity\\Nouvelle_App_Test_site');
+    await dialog.getByLabel(/Code \(dépôt Git\)/i).fill('D:\\Antigravity\\Nouvelle_App_Test_site');
 
     for (const busyPort of [5173, 5174, 5175]) {
       await urlValidationInput.fill(`http://localhost:${busyPort}`);
@@ -121,7 +121,7 @@ test.describe('Pilotage Git — Porte V1 (Mode Fixture isolé)', () => {
     await page.getByRole('button', { name: /\+?\s*Projet/i }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel(/Nom/i).fill('Brouillon_Important');
-    await dialog.getByLabel(/Chemin du dépôt Git/i).fill('D:\\Antigravity\\Brouillon_Important');
+    await dialog.getByLabel(/Code \(dépôt Git\)/i).fill('D:\\Antigravity\\Brouillon_Important');
 
     await page.evaluate(() => {
       const ch = new BroadcastChannel('pilotage_git_sync_v1');

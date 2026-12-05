@@ -133,7 +133,15 @@
 
 .backlog-filters {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 220px)) auto;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.journal-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 220px)) auto auto;
   align-items: end;
   gap: 12px;
   margin-bottom: 16px;
@@ -146,6 +154,36 @@
   min-height: 36px;
   font-size: 12px;
   color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.autosync-details {
+  border-top: 1px solid var(--border-alert);
+  padding-top: 8px;
+}
+
+.autosync-summary,
+.journal-summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-primary);
+  list-style: none;
+}
+
+.autosync-summary::-webkit-details-marker,
+.journal-summary::-webkit-details-marker {
+  display: none;
+}
+
+.scenario-group {
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 12px;
+}
+
+.scenario-group:first-child {
+  border-top: none;
+  padding-top: 0;
 }
 
 .kanban-col--drop {
@@ -186,7 +224,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .backlog-filters {
+  .backlog-filters,
+  .journal-filters {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -200,7 +239,8 @@
     display: none;
   }
 
-  .backlog-filters {
+  .backlog-filters,
+  .journal-filters {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -214,10 +254,12 @@
     border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   }
 
-  /* Cibles tactiles >= 44x44 px, y compris badges cliquables, .kbd, .cmdk-input et .cmdk-item */
+  /* Cibles tactiles >= 44x44 px, y compris badges cliquables, .kbd, .cmdk-input, .cmdk-item et Backlog */
   a.badge,
   button.badge,
   button.kbd,
+  button.ticket-title-btn,
+  label.backlog-archive-toggle,
   .kbd,
   .cmdk-input,
   .cmdk-item,
@@ -233,6 +275,7 @@
   a.badge,
   button.badge,
   button.kbd,
+  button.ticket-title-btn,
   .repo-title-link,
   .icon-btn {
     display: inline-flex;
@@ -240,6 +283,7 @@
     justify-content: center;
   }
 
+  button.ticket-title-btn,
   .repo-title-link {
     justify-content: flex-start;
   }

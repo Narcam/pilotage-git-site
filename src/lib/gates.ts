@@ -62,6 +62,31 @@ export function verdictBadgeClass(value: ValidatorVerdict | HumanRecette): strin
   return 'badge--val';
 }
 
+export type JournalVerdictFilter = 'all' | 'GO' | 'NO-GO' | 'pending_recette';
+
+export interface JournalFiltersState {
+  verdict: JournalVerdictFilter;
+  projectId: string;
+  showArchived: boolean;
+}
+
+/**
+ * Filtre les passages pour l'écran Journal (verdict, projet, archivés)
+ * puis trie par date décroissante.
+ */
+export function filterJournalGates(gates: readonly Gate[], filters: JournalFiltersState): Gate[] {
+  return gates
+    .filter((gate) => {
+      if (!filters.showArchived && gate.archived) return false;
+      if (filters.projectId !== 'all' && gate.project_id !== filters.projectId) return false;
+      if (filters.verdict === 'GO' && gate.validator_verdict !== 'GO') return false;
+      if (filters.verdict === 'NO-GO' && gate.validator_verdict !== 'NO-GO') return false;
+      if (filters.verdict === 'pending_recette' && gate.human_recette !== 'EN_ATTENTE') return false;
+      return true;
+    })
+    .sort((a, b) => b.created_at.localeCompare(a.created_at));
+}
+
 /**
  * Retourne le dernier passage pertinent pour un couple `(projectId, branch)` :
  * priorité aux passages entrants (`to_branch === branch`), sinon sortants (`from_branch === branch`).

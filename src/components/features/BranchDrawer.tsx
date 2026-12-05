@@ -6,6 +6,7 @@ import { formatAge } from '../../lib/freshness';
 import { getLatestBranchGate, verdictBadgeClass } from '../../lib/gates';
 import type { BranchTarget, WorkspaceData } from '../../types';
 import { CopyButton } from '../ui/CopyButton';
+import { ExpandableText } from '../ui/ExpandableText';
 import { Modal } from '../ui/Modal';
 import { BranchCommands } from './BranchCommands';
 
@@ -91,10 +92,10 @@ function DrawerBody({ target, data, now }: { target: BranchTarget; data: Workspa
         ) : (
           <ul className="drawer-list">
             {commits.map((commit) => (
-              <li key={commit.hash} className="meta-row">
-                <span className="mono">{commit.short_hash}</span>
-                <span className="min-w-0 flex-1 truncate">{commit.message}</span>
-                <span className="banner-sub">{formatAge(commit.date, now)}</span>
+              <li key={commit.hash} className="meta-row meta-row--commit">
+                <span className="mono shrink-0">{commit.short_hash}</span>
+                <ExpandableText text={commit.message} className="flex-1" />
+                <span className="banner-sub shrink-0">{formatAge(commit.date, now)}</span>
               </li>
             ))}
           </ul>
@@ -145,7 +146,7 @@ function DrawerBody({ target, data, now }: { target: BranchTarget; data: Workspa
 
       <div>
         <h3 className="drawer-section">Commandes PowerShell à copier</h3>
-        <BranchCommands project={project} branch={target.branch} headShortHash={branch?.head?.short_hash ?? null} />
+        <BranchCommands project={project} branch={target.branch} repo={repo} />
       </div>
       <p className="banner-sub">Lecture seule — aucune modification directe du dépôt Git.</p>
     </div>

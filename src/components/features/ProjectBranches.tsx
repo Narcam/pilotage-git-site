@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { formatAge } from '../../lib/freshness';
 import type { Project, RepositorySnapshot } from '../../lib/schemas';
+import { ExpandableText } from '../ui/ExpandableText';
 import { Tabs } from '../ui/Tabs';
 import { BranchColumn } from './BranchColumn';
 import { ProjectScenarios } from './ProjectScenarios';
@@ -47,10 +48,10 @@ export function ProjectBranches({ project, repo, now }: ProjectBranchesProps) {
             ) : (
               <ul className="drawer-list">
                 {commits.map((commit) => (
-                  <li key={commit.hash} className="meta-row">
-                    <span className="mono">{commit.short_hash}</span>
-                    <span className="min-w-0 flex-1 truncate">{commit.message}</span>
-                    <span className="banner-sub">{formatAge(commit.date, now)}</span>
+                  <li key={commit.hash} className="meta-row meta-row--commit">
+                    <span className="mono shrink-0">{commit.short_hash}</span>
+                    <ExpandableText text={commit.message} className="flex-1" />
+                    <span className="banner-sub shrink-0">{formatAge(commit.date, now)}</span>
                   </li>
                 ))}
               </ul>
@@ -75,7 +76,9 @@ export function ProjectBranches({ project, repo, now }: ProjectBranchesProps) {
         <p className="banner-sub">
           <strong className="text-[var(--badge-master-text)]">Déployé (master) :</strong>{' '}
           <span className="mono">{masterHead?.short_hash ?? '—'}</span> · Tag{' '}
-          <span className="mono">{repo?.latest_tag ?? 'aucun'}</span>
+          <span className="mono" title={repo?.latest_tag ?? undefined}>
+            {repo?.latest_tag ?? 'aucun'}
+          </span>
         </p>
       </div>
 

@@ -271,6 +271,39 @@
   max-width: 100%;
 }
 
+.meta-row--commit {
+  align-items: flex-start;
+}
+
+.expandable-text {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+
+.expandable-text:hover {
+  color: var(--badge-link-text);
+}
+
+.expandable-text--inline {
+  display: inline-block;
+  vertical-align: bottom;
+}
+
+.expandable-text--expanded {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
 .kanban-col--drop {
   border-color: var(--border-accent);
   background: var(--bg-hover);
@@ -372,6 +405,11 @@
   button.ticket-title-btn,
   .repo-title-link {
     justify-content: flex-start;
+  }
+
+  button.expandable-text {
+    min-height: 44px;
+    padding: 12px 0;
   }
 
   summary.autosync-summary,

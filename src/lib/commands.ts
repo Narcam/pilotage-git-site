@@ -42,6 +42,11 @@ export function buildSyncCodeCommand(localPath: string): string {
   return `cmd.exe /c "${localPath}\\sync_code.bat"`;
 }
 
+/** Commande de synchronisation Hub + statut local pour un dépôt mono-branche. */
+export function buildMonoSyncCommand(localPath: string): string {
+  return `${AUTOSYNC_COMMAND}; git -C "${localPath}" status -sb`;
+}
+
 /** Commandes PowerShell de diagnostic copiables pour une alerte autosync.bat. */
 export function buildDiagnosticCommands(localPath: string): string[] {
   return [`git -C "${localPath}" status -sb`, `git -C "${localPath}" pull --rebase`];
@@ -58,7 +63,7 @@ export function buildProjectScenarios(project: Project, repo?: RepositorySnapsho
           id: 'mono-sync',
           label: '1. Synchro Hub & snapshot',
           description: 'Synchronise le Hub privé et vérifie l’état Git local du dépôt.',
-          command: `${AUTOSYNC_COMMAND}; git -C "${project.local_path}" status -sb`,
+          command: buildMonoSyncCommand(project.local_path),
         },
         {
           id: 'mono-diag',
@@ -72,12 +77,18 @@ export function buildProjectScenarios(project: Project, repo?: RepositorySnapsho
 
   const r = project.local_path;
   const port = extractLocalPort(project.url_validation) ?? DEFAULT_BASE_PORT;
-  const masterHead = repo?.branches.master?.head?.short_hash ?? '<COMMIT>';
+  const masterHead = repo?.branches.master?.head?.short_hash ?? '<hash du commit à annuler>';
 
   const validationSteps: CommandStep[] = [
     {
+      id: 'val-commit-push',
+      label: '1. Commiter & pousser dev',
+      description: 'Enregistre vos dernières modifications locales sur dev et les envoie sur GitHub avant de promouvoir vers validation.',
+      command: `$r="${r}"; git -C $r add -A; git -C $r status -sb; git -C $r commit -m "<message de commit à renseigner>"; git -C $r push origin dev`,
+    },
+    {
       id: 'val-promote',
-      label: '1. Promouvoir dev → validation',
+      label: '2. Promouvoir dev → validation',
       description: 'Met à jour validation en fast-forward depuis dev et pousse sur GitHub.',
       command: `$r="${r}"; git -C $r checkout validation; git -C $r pull --ff-only origin validation; git -C $r merge --ff-only dev; git -C $r push origin validation; git -C $r status -sb`,
     },
@@ -86,7 +97,7 @@ export function buildProjectScenarios(project: Project, repo?: RepositorySnapsho
   if (project.pilotage_path) {
     validationSteps.push({
       id: 'val-autosync',
-      label: '2. Synchro Hub & snapshot',
+      label: '3. Synchro Hub & snapshot',
       description: 'Synchronise le Hub privé et met à jour git_snapshot.json avec le nouveau commit de validation.',
       command: `${AUTOSYNC_COMMAND}; git -C "${project.pilotage_path}" status -sb`,
     });
@@ -94,7 +105,7 @@ export function buildProjectScenarios(project: Project, repo?: RepositorySnapsho
 
   validationSteps.push({
     id: 'val-serve',
-    label: project.pilotage_path ? `3. Lancer serveur (:${port})` : `2. Lancer serveur (:${port})`,
+    label: project.pilotage_path ? `4. Lancer serveur (:${port})` : `3. Lancer serveur (:${port})`,
     description: `Démarre le serveur local de recette sur le port ${port}.`,
     command: `Set-Location "${r}"; npm run dev -- --port ${port} --strictPort`,
   });
@@ -104,7 +115,7 @@ export function buildProjectScenarios(project: Project, repo?: RepositorySnapsho
       id: 'master-promote',
       label: '1. Promouvoir validation → master + tag',
       description: 'Met à jour master depuis validation, crée le tag de version, pousse sur GitHub puis revient sur dev.',
-      command: `$r="${r}"; git -C $r checkout master; git -C $r pull --ff-only origin master; git -C $r merge --ff-only validation; git -C $r tag vX.Y; git -C $r push origin master --tags; git -C $r checkout dev; git -C $r status -sb`,
+      command: `$r="${r}"; git -C $r checkout master; git -C $r pull --ff-only origin master; git -C $r merge --ff-only validation; git -C $r tag "<tag de version à renseigner, ex: v1.0>"; git -C $r push origin master --tags; git -C $r checkout dev; git -C $r status -sb`,
     },
   ];
 
@@ -119,7 +130,7 @@ export function buildProjectScenarios(project: Project, repo?: RepositorySnapsho
 
   return {
     mode: 'three-columns',
-    defaultStepId: 'val-promote',
+    defaultStepId: 'val-commit-push',
     columns: [
       {
         key: 'dev',
@@ -181,32 +192,4 @@ export function buildProjectScenarios(project: Project, repo?: RepositorySnapsho
       },
     ],
   };
-}
-
-/** Commande PowerShell de recette locale pour le tiroir de branche. */
-export function buildBranchRecetteCommand(project: Project, branch: string): string {
-  const port = extractLocalPort(project.url_validation) ?? DEFAULT_BASE_PORT;
-  return `git -C "${project.local_path}" checkout ${branch}; Set-Location "${project.local_path}"; npm run dev -- --port ${port} --strictPort`;
-}
-
-/** Commande PowerShell de promotion pour le tiroir de branche, ou `null` sur `master`. */
-export function buildBranchPromotionCommand(project: Project, branch: string): string | null {
-  const r = project.local_path;
-  if (branch === 'dev') {
-    return `$r="${r}"; git -C $r checkout validation; git -C $r pull --ff-only origin validation; git -C $r merge --ff-only dev; git -C $r push origin validation; git -C $r status -sb`;
-  }
-  if (branch === 'validation') {
-    return `$r="${r}"; git -C $r checkout master; git -C $r pull --ff-only origin master; git -C $r merge --ff-only validation; git -C $r tag vX.Y; git -C $r push origin master --tags; git -C $r checkout dev; git -C $r status -sb`;
-  }
-  return null;
-}
-
-/** Commande PowerShell de rollback non destructif (`git revert`) pour le tiroir de branche. */
-export function buildBranchRollbackCommand(project: Project, branch: string, headShortHash: string | null): string | null {
-  if (!headShortHash) return null;
-  const r = project.local_path;
-  if (branch === 'master') {
-    return `$r="${r}"; git -C $r checkout master; git -C $r revert --no-edit ${headShortHash}; git -C $r push origin master; git -C $r checkout dev`;
-  }
-  return `$r="${r}"; git -C $r checkout ${branch}; git -C $r revert --no-edit ${headShortHash}; git -C $r status -sb`;
 }

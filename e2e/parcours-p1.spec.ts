@@ -40,15 +40,18 @@ test.describe('Pilotage Git — Porte V1 (Mode Fixture isolé)', () => {
     await expect(page.getByText(/Pilotage_Git_site/i).first()).toBeVisible();
     await expect(page.getByText(/Pilotage_Videos_site/i).first()).toBeVisible();
 
-    // 2. Dépôts mono-branche : aucun faux rail dev -> validation -> master
+    // 2. Dépôts mono-branche : aucun faux rail dev -> validation -> master + bouton Copier autosync.bat sur chaque carte
+    await expect(page.getByRole('button', { name: /Copier autosync\.bat/i })).toHaveCount(5);
     for (const monoRepo of ['GeminiConfig', 'ChasseBrumeBible', 'ChasseBrumeProjets', 'PilotageGit', 'PilotageVideos']) {
       const card = page.locator('article, section, li').filter({ hasText: monoRepo }).first();
       await expect(card).toBeVisible();
       await expect(card.getByRole('button', { name: /validation/i })).toHaveCount(0);
+      await expect(card.getByRole('button', { name: /Copier autosync\.bat/i })).toBeVisible();
     }
 
     // 3. Ouvrir le tiroir sur la pilule validation d'Atelier_Chasse_Brume_site
     const atelierCard = page.locator('article, section, li').filter({ hasText: 'Atelier_Chasse_Brume_site' }).first();
+    await expect(atelierCard.getByRole('button', { name: /Copier sync_code\.bat/i })).toBeVisible();
     const validationBtn = atelierCard.getByRole('button', { name: /validation/i }).first();
     await validationBtn.click();
 
@@ -57,6 +60,14 @@ test.describe('Pilotage Git — Porte V1 (Mode Fixture isolé)', () => {
     await expect(drawer.getByText(/a3f89e2/i)).toBeVisible();
     await expect(drawer.getByText(/http:\/\/localhost:5173/i)).toBeVisible();
     await expect(drawer.getByText(/--port 5173 --strictPort/i)).toBeVisible();
+    await expect(drawer.getByRole('button', { name: '1. Commiter & pousser dev', exact: true })).toBeVisible();
+    await expect(drawer.getByRole('button', { name: '4. Lancer serveur (:5173)', exact: true })).toHaveAttribute('aria-pressed', 'true');
+
+    // Dépliage au clic d'un message de commit dans le tiroir
+    const commitBtn = drawer.locator('button.expandable-text').first();
+    await expect(commitBtn).toHaveAttribute('aria-expanded', 'false');
+    await commitBtn.click();
+    await expect(commitBtn).toHaveAttribute('aria-expanded', 'true');
 
     // 4. Fermer avec Échap et vérifier le retour du focus clavier
     await page.keyboard.press('Escape');
@@ -71,7 +82,7 @@ test.describe('Pilotage Git — Porte V1 (Mode Fixture isolé)', () => {
     await page.goto(FIXTURE_URL);
 
     // 1. Ouvrir + Projet : premier port libre = 5176 (5173, 5174 et 5175 déjà attribués)
-    await page.getByRole('button', { name: /\+?\s*Projet/i }).click();
+    await page.getByRole('button', { name: /^\+?\s*Projet$/i }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
 
@@ -115,10 +126,10 @@ test.describe('Pilotage Git — Porte V1 (Mode Fixture isolé)', () => {
     // 1. Snapshot ancien (> 24 h) via paramètre de test Fixture
     await page.goto(`${FIXTURE_URL}&stale=1`);
     await expect(page.getByText(/Snapshot ancien/i)).toBeVisible();
-    await expect(page.getByRole('button', { name: /\+?\s*Projet/i })).toBeEnabled();
+    await expect(page.getByRole('button', { name: /^\+?\s*Projet$/i })).toBeEnabled();
 
     // 2. Couche 1 : Conflit multi-onglets (BroadcastChannel) pendant un brouillon ouvert
-    await page.getByRole('button', { name: /\+?\s*Projet/i }).click();
+    await page.getByRole('button', { name: /^\+?\s*Projet$/i }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel(/Nom/i).fill('Brouillon_Important');
     await dialog.getByLabel(/Code \(dépôt Git\)/i).fill('D:\\Antigravity\\Brouillon_Important');

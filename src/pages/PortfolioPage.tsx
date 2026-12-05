@@ -3,12 +3,10 @@ import { AsyncView } from '../components/features/AsyncView';
 import { AutosyncBanner } from '../components/features/AutosyncBanner';
 import { FilterBar } from '../components/features/FilterBar';
 import { RepoCard } from '../components/features/RepoCard';
-import { CopyButton } from '../components/ui/CopyButton';
 import { PageHeader } from '../components/ui/PageHeader';
 import { EmptyState } from '../components/ui/StateViews';
 import { useUi } from '../hooks/useUi';
 import { useWorkspace } from '../hooks/useWorkspace';
-import { AUTOSYNC_COMMAND } from '../lib/commands';
 import { buildRepoViews, countByFilter, filterRepoViews } from '../lib/portfolio';
 import type { RepoFilter, WorkspaceData } from '../types';
 
@@ -70,7 +68,6 @@ export function PortfolioPage() {
         subtitle="Radar des dépôts suivis — lecture seule, relevé local Git."
         actions={
           <div className="filter-group">
-            <CopyButton value={AUTOSYNC_COMMAND} label="Copier autosync.bat" />
             <button
               type="button"
               className="btn btn-sm"

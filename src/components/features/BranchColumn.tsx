@@ -1,5 +1,6 @@
 import { formatAge } from '../../lib/freshness';
 import type { BranchSnapshot, RepositorySnapshot } from '../../lib/schemas';
+import { ExpandableText } from '../ui/ExpandableText';
 
 interface BranchColumnProps {
   branch: string;
@@ -50,7 +51,12 @@ export function BranchColumn({
 
       {branch === 'master' && (
         <p className="banner-sub mb-2">
-          Tag déployé : <span className="mono">{repo?.latest_tag ?? 'aucun tag'}</span>
+          Tag déployé :{' '}
+          {repo?.latest_tag ? (
+            <ExpandableText text={repo.latest_tag} className="expandable-text--inline mono" />
+          ) : (
+            <span className="mono">aucun tag</span>
+          )}
         </p>
       )}
       {branch === 'validation' && repo?.ahead.dev_vs_validation !== undefined && repo.ahead.dev_vs_validation !== null && (
@@ -71,10 +77,10 @@ export function BranchColumn({
         ) : (
           <ul className="drawer-list">
             {commits.map((commit) => (
-              <li key={commit.hash} className="meta-row">
-                <span className="mono">{commit.short_hash}</span>
-                <span className="min-w-0 flex-1 truncate">{commit.message}</span>
-                <span className="banner-sub">{formatAge(commit.date, now)}</span>
+              <li key={commit.hash} className="meta-row meta-row--commit">
+                <span className="mono shrink-0">{commit.short_hash}</span>
+                <ExpandableText text={commit.message} className="flex-1" />
+                <span className="banner-sub shrink-0">{formatAge(commit.date, now)}</span>
               </li>
             ))}
           </ul>

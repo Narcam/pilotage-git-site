@@ -109,20 +109,25 @@ test.describe('Pilotage Git — Phase P3 (Mode Fixture isolé)', () => {
 
     const valCol = scenariosSection.locator('.scenario-col--validation');
     const valButtons = valCol.getByRole('button');
-    await expect(valButtons).toHaveCount(3);
-    await expect(valButtons.nth(0)).toHaveText('1. Promouvoir dev → validation');
-    await expect(valButtons.nth(1)).toHaveText('2. Synchro Hub & snapshot');
-    await expect(valButtons.nth(2)).toHaveText('3. Lancer serveur (:5175)');
+    await expect(valButtons).toHaveCount(4);
+    await expect(valButtons.nth(0)).toHaveText('1. Commiter & pousser dev');
+    await expect(valButtons.nth(1)).toHaveText('2. Promouvoir dev → validation');
+    await expect(valButtons.nth(2)).toHaveText('3. Synchro Hub & snapshot');
+    await expect(valButtons.nth(3)).toHaveText('4. Lancer serveur (:5175)');
     await expect(valButtons.nth(0)).toHaveAttribute('aria-pressed', 'true');
 
     const preview = scenariosSection.locator('.scenario-preview');
     await expect(preview).toHaveCount(1);
-    await expect(preview).toContainText('1. Promouvoir dev → validation');
+    await expect(preview).toContainText('1. Commiter & pousser dev');
     await expect(preview).toContainText('$r="D:\\Antigravity\\Pilotage_Videos_site"');
+    await expect(preview).toContainText('<message de commit à renseigner>');
 
-    await valButtons.nth(2).click();
-    await expect(valButtons.nth(2)).toHaveAttribute('aria-pressed', 'true');
+    await valButtons.nth(3).click();
+    await expect(valButtons.nth(3)).toHaveAttribute('aria-pressed', 'true');
     await expect(preview).toContainText('--port 5175 --strictPort');
+
+    await scenariosSection.getByRole('button', { name: '1. Promouvoir validation → master + tag' }).click();
+    await expect(preview).toContainText('<tag de version à renseigner, ex: v1.0>');
 
     await scenariosSection.getByRole('button', { name: '2. Sauvegarder (sync_code.bat)' }).click();
     await expect(preview).toContainText('sync_code.bat');

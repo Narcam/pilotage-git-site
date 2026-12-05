@@ -72,6 +72,7 @@ test.describe('Pilotage Git — Phase P2 (Mode Fixture isolé)', () => {
 
     const summary = page.getByRole('region', { name: 'Synthèse du dépôt' });
     await expect(page.getByRole('heading', { level: 1, name: 'Atelier_Chasse_Brume_site' })).toBeVisible();
+    await expect(summary.getByRole('button', { name: /Copier sync_code\.bat/i })).toHaveCount(0);
     await expect(summary.getByText('D:\\Antigravity\\Atelier_Chasse_Brume_site')).toBeVisible();
     await expect(summary.getByText('D:\\Antigravity_Hub\\Le_Chasse_Brume\\Projets\\Chasse Brume - Atelier')).toBeVisible();
     await expect(summary.getByText('H:\\Mon Drive\\IA\\Le Chasse Brume\\Atelier_Drive\\Données')).toBeVisible();
@@ -79,6 +80,12 @@ test.describe('Pilotage Git — Phase P2 (Mode Fixture isolé)', () => {
     await expect(page.getByText(/Recette \(validation\)/i)).toBeVisible();
     await expect(page.getByText(/Déployé \(master\)/i)).toBeVisible();
     await expect(page.getByText(/Tag v0\.1/i)).toBeVisible();
+
+    // Dépliage au clic d'un message de commit dans BranchColumn
+    const commitExpandBtn = page.locator('article.branch-col-card button.expandable-text').first();
+    await expect(commitExpandBtn).toHaveAttribute('aria-expanded', 'false');
+    await commitExpandBtn.click();
+    await expect(commitExpandBtn).toHaveAttribute('aria-expanded', 'true');
 
     await page.getByRole('button', { name: 'Consigner un passage' }).first().click();
     const modal = page.getByRole('dialog');
@@ -112,7 +119,7 @@ test.describe('Pilotage Git — Phase P2 (Mode Fixture isolé)', () => {
     const errors = attachConsoleErrorGuard(page);
     await page.goto(FIXTURE_URL);
 
-    await page.getByRole('button', { name: /\+?\s*Projet/i }).click();
+    await page.getByRole('button', { name: /^\+?\s*Projet$/i }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel(/Nom du projet/i).fill('Projet_Chemin_Invalide');
     await dialog.getByLabel(/Code \(dépôt Git\)/i).fill('toto');

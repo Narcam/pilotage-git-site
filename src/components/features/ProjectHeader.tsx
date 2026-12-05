@@ -1,9 +1,7 @@
 import { useState } from 'react';
 import { useUi } from '../../hooks/useUi';
 import { useWorkspace } from '../../hooks/useWorkspace';
-import { buildSyncCodeCommand } from '../../lib/commands';
 import type { Project, RepositorySnapshot } from '../../lib/schemas';
-import { CopyButton } from '../ui/CopyButton';
 
 interface ProjectHeaderProps {
   project: Project;
@@ -36,7 +34,11 @@ export function ProjectHeader({ project, repo }: ProjectHeaderProps) {
           {repo?.current_branch && (
             <span className="badge badge--dev mono">Branche active : {repo.current_branch}</span>
           )}
-          {repo?.latest_tag && <span className="badge badge--master mono">Tag : {repo.latest_tag}</span>}
+          {repo?.latest_tag && (
+            <span className="badge badge--master mono" title={repo.latest_tag}>
+              Tag : {repo.latest_tag}
+            </span>
+          )}
           {project.archived && <span className="badge badge--alert">Archivé</span>}
         </div>
         <div className="filter-group">
@@ -49,13 +51,6 @@ export function ProjectHeader({ project, repo }: ProjectHeaderProps) {
             <a className="btn btn-sm" href={project.url_prod} target="_blank" rel="noreferrer noopener">
               Production ↗
             </a>
-          )}
-          {isApp && (
-            <CopyButton
-              value={buildSyncCodeCommand(project.local_path)}
-              label="Copier sync_code.bat"
-              ariaLabel={`Copier sync_code.bat pour ${project.name}`}
-            />
           )}
           {isApp && (
             <button

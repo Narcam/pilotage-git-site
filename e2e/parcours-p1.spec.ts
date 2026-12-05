@@ -80,7 +80,7 @@ test.describe('Pilotage Git — Porte V1 (Mode Fixture isolé)', () => {
 
     // 2. Tester les collisions sur 5173, 5174 et 5175 puis corriger vers 5176 et persister
     await dialog.getByLabel(/Nom/i).fill('Nouvelle_App_Test_site');
-    await dialog.getByLabel(/Chemin local/i).fill('D:\\Antigravity\\Nouvelle_App_Test_site');
+    await dialog.getByLabel(/Chemin du dépôt Git/i).fill('D:\\Antigravity\\Nouvelle_App_Test_site');
 
     for (const busyPort of [5173, 5174, 5175]) {
       await urlValidationInput.fill(`http://localhost:${busyPort}`);
@@ -121,7 +121,7 @@ test.describe('Pilotage Git — Porte V1 (Mode Fixture isolé)', () => {
     await page.getByRole('button', { name: /\+?\s*Projet/i }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel(/Nom/i).fill('Brouillon_Important');
-    await dialog.getByLabel(/Chemin local/i).fill('D:\\Antigravity\\Brouillon_Important');
+    await dialog.getByLabel(/Chemin du dépôt Git/i).fill('D:\\Antigravity\\Brouillon_Important');
 
     await page.evaluate(() => {
       const ch = new BroadcastChannel('pilotage_git_sync_v1');

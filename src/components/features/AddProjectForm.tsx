@@ -1,13 +1,13 @@
-import { useEffect, useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useUi } from '../../hooks/useUi';
 import { useWorkspace } from '../../hooks/useWorkspace';
 import { buildDefaultValidationUrl, findPortCollision, getNextFreePort } from '../../lib/portAllocator';
-import { validateDraft, type ProjectDraft } from '../../lib/projectDraft';
+import { parseProjectConfigJson, validateDraft, type ProjectDraft } from '../../lib/projectDraft';
 import type { ProjectType } from '../../lib/schemas';
 import { Field } from '../ui/Field';
 import { ConflictBanner } from './ConflictBanner';
 
-/** Formulaire « + Projet » : port libre pré-rempli, collision bloquante, brouillon protégé en cas de conflit. */
+/** Formulaire « + Projet » : port libre pré-rempli, validation stricte Windows, import project_config.json. */
 export function AddProjectForm() {
   const workspace = useWorkspace();
   const ui = useUi();
@@ -17,13 +17,25 @@ export function AddProjectForm() {
     name: '',
     type: 'app-3-branches',
     localPath: '',
+    pilotagePath: '',
     urlValidation: buildDefaultValidationUrl(projects),
+    urlProd: '',
     dataPath: '',
   }));
   const [error, setError] = useState<string | null>(null);
+  const [importNote, setImportNote] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const uid = useId();
-  const ids = { name: `${uid}-name`, type: `${uid}-type`, path: `${uid}-path`, url: `${uid}-url`, data: `${uid}-data` };
+  const ids = {
+    name: `${uid}-name`,
+    type: `${uid}-type`,
+    path: `${uid}-path`,
+    pilotage: `${uid}-pilotage`,
+    url: `${uid}-url`,
+    prod: `${uid}-prod`,
+    data: `${uid}-data`,
+    cfg: `${uid}-cfg`,
+  };
 
   const isApp = draft.type === 'app-3-branches';
   const collision = isApp ? findPortCollision(draft.urlValidation, projects) : null;
@@ -37,6 +49,26 @@ export function AddProjectForm() {
   useEffect(() => {
     setDraftSnapshot(JSON.stringify(draft, null, 2));
   }, [draft, setDraftSnapshot]);
+
+  const handleImportConfig = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    const raw = await file.text();
+    const parsed = parseProjectConfigJson(raw);
+    if (!parsed.ok) {
+      setError(parsed.message);
+      setImportNote(null);
+      return;
+    }
+    setError(null);
+    setImportNote(`Champs pré-remplis depuis ${file.name}.`);
+    setDraft((current) => ({
+      ...current,
+      ...parsed.patch,
+      name: current.name.trim() ? current.name : (parsed.patch.name ?? current.name),
+    }));
+  };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -58,6 +90,14 @@ export function AddProjectForm() {
     <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
       <div className="dialog-body">
         {workspace.conflict && <ConflictBanner />}
+        <p className="banner-sub">
+          Lecture seule Git : le dépôt et les dossiers doivent déjà exister sur le poste (aucune création locale).
+        </p>
+        <div className="field">
+          <label htmlFor={ids.cfg}>Importer .agents/project_config.json (optionnel)</label>
+          <input id={ids.cfg} type="file" accept=".json,application/json" className="input" onChange={handleImportConfig} />
+          {importNote && <p className="field-ok">{importNote}</p>}
+        </div>
         <Field id={ids.name} label="Nom du projet">
           <input id={ids.name} className="input" value={draft.name} onChange={(e) => update({ name: e.target.value })} />
         </Field>
@@ -72,41 +112,45 @@ export function AddProjectForm() {
             <option value="mono-branche">Mono-branche (master)</option>
           </select>
         </Field>
-        <Field id={ids.path} label="Chemin local">
-          <input
-            id={ids.path}
-            className="input mono"
-            value={draft.localPath}
-            onChange={(e) => update({ localPath: e.target.value })}
-          />
+        <Field id={ids.path} label="Chemin du dépôt Git" hint="Ex. D:\\Antigravity\\Mon_Site ou %USERPROFILE%\\...">
+          <input id={ids.path} className="input mono" value={draft.localPath} onChange={(e) => update({ localPath: e.target.value })} />
         </Field>
         {isApp && (
-          <Field
-            id={ids.url}
-            label="URL de validation locale"
-            hint={`Premier port libre proposé : ${getNextFreePort(projects)}`}
-          >
-            <input
-              id={ids.url}
-              className="input mono"
-              value={draft.urlValidation}
-              aria-invalid={collision !== null}
-              onChange={(e) => update({ urlValidation: e.target.value })}
-            />
-            {collision && (
-              <p className="field-error" role="alert">
-                Collision de port : {collision.port} est déjà utilisé par {collision.conflictingProject.name}.
-              </p>
-            )}
-          </Field>
+          <>
+            <Field id={ids.pilotage} label="Chemin de pilotage (pilotage_path, optionnel)">
+              <input
+                id={ids.pilotage}
+                className="input mono"
+                value={draft.pilotagePath ?? ''}
+                onChange={(e) => update({ pilotagePath: e.target.value })}
+              />
+            </Field>
+            <Field id={ids.url} label="URL de validation locale" hint={`Premier port libre proposé : ${getNextFreePort(projects)}`}>
+              <input
+                id={ids.url}
+                className="input mono"
+                value={draft.urlValidation}
+                aria-invalid={collision !== null}
+                onChange={(e) => update({ urlValidation: e.target.value })}
+              />
+              {collision && (
+                <p className="field-error" role="alert">
+                  Collision de port : {collision.port} est déjà utilisé par {collision.conflictingProject.name}.
+                </p>
+              )}
+            </Field>
+            <Field id={ids.prod} label="URL de production (url_prod, optionnel)">
+              <input
+                id={ids.prod}
+                className="input mono"
+                value={draft.urlProd ?? ''}
+                onChange={(e) => update({ urlProd: e.target.value })}
+              />
+            </Field>
+          </>
         )}
         <Field id={ids.data} label="Chemin des données (data_path, optionnel)">
-          <input
-            id={ids.data}
-            className="input mono"
-            value={draft.dataPath}
-            onChange={(e) => update({ dataPath: e.target.value })}
-          />
+          <input id={ids.data} className="input mono" value={draft.dataPath} onChange={(e) => update({ dataPath: e.target.value })} />
         </Field>
         {error && (
           <p className="field-error" role="alert">

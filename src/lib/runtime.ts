@@ -12,10 +12,12 @@ export interface AppRuntime {
 
 export function readStoredFolderId(): string | null {
   try {
-    return window.localStorage.getItem(DRIVE_FOLDER_STORAGE_KEY)?.trim() || null;
+    const stored = window.localStorage.getItem(DRIVE_FOLDER_STORAGE_KEY)?.trim();
+    if (stored) return stored;
   } catch {
-    return null;
+    // Stockage local indisponible : repli sur la variable d'environnement éventuelle.
   }
+  return readEnv().VITE_DRIVE_FOLDER_ID ?? null;
 }
 
 export function storeFolderId(folderId: string): void {

@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import { useUi } from '../../hooks/useUi';
 import { useWorkspace } from '../../hooks/useWorkspace';
+import { parseDriveFolderId } from '../../lib/driveFolderId';
 import { readStoredFolderId } from '../../lib/runtime';
 import { Field } from '../ui/Field';
 import { Modal } from '../ui/Modal';
@@ -15,12 +16,14 @@ function DriveSettings() {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!folderId.trim()) {
-      setError("Renseignez l'identifiant du dossier Drive « Données ».");
+    const parsed = parseDriveFolderId(folderId);
+    if (!parsed.ok) {
+      setError(parsed.message);
       return;
     }
+    setFolderId(parsed.folderId);
     setPending(true);
-    const message = await workspace.connectDrive(folderId);
+    const message = await workspace.connectDrive(parsed.folderId);
     setPending(false);
     if (message) setError(message);
     else ui.close();
@@ -33,8 +36,18 @@ function DriveSettings() {
           Connexion OAuth 2.0 à Google Drive v3 (lecture de projects.json, tickets.json, gates.json et
           git_snapshot.json ; écriture limitée aux trois premiers).
         </p>
-        <Field id={inputId} label="Identifiant du dossier Drive « Données »">
-          <input id={inputId} className="input mono" value={folderId} onChange={(e) => setFolderId(e.target.value)} />
+        <Field
+          id={inputId}
+          label="Identifiant du dossier Drive « Données »"
+          hint="Collez l'identifiant du dossier Google Drive ou son URL complète (https://drive.google.com/drive/folders/...). En cas d'erreur 404, vérifiez cet identifiant."
+        >
+          <input
+            id={inputId}
+            className="input mono"
+            autoComplete="off"
+            value={folderId}
+            onChange={(e) => setFolderId(e.target.value)}
+          />
         </Field>
         {!workspace.auth.isConfigured && (
           <p className="field-error" role="alert">

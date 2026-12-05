@@ -1,11 +1,25 @@
+import { Link } from 'react-router-dom';
 import { useUi } from '../../hooks/useUi';
 import { useWorkspace } from '../../hooks/useWorkspace';
+import { buildSyncCodeCommand } from '../../lib/commands';
 import { formatAge } from '../../lib/freshness';
+import { getLatestBranchGate, verdictBadgeClass } from '../../lib/gates';
 import type { BranchTarget, WorkspaceData } from '../../types';
+import { CopyButton } from '../ui/CopyButton';
 import { Modal } from '../ui/Modal';
 import { BranchCommands } from './BranchCommands';
 
-function DrawerBody({ target, data, now }: { target: BranchTarget; data: WorkspaceData; now: Date }) {
+function DrawerBody({
+  target,
+  data,
+  now,
+  onNavigate,
+}: {
+  target: BranchTarget;
+  data: WorkspaceData;
+  now: Date;
+  onNavigate: () => void;
+}) {
   const project = data.projectsFile.projects.find((item) => item.id === target.projectId);
   if (!project) return <p className="dialog-body banner-sub">Projet introuvable.</p>;
 
@@ -16,17 +30,56 @@ function DrawerBody({ target, data, now }: { target: BranchTarget; data: Workspa
   const tickets = data.ticketsFile.tickets.filter(
     (ticket) => !ticket.archived && ticket.project_id === project.id && ticket.linked_branch === target.branch,
   );
-  const recetteUrl = target.branch === 'validation' ? project.url_validation : target.branch === 'master' ? project.url_prod : null;
+  const latestGate = getLatestBranchGate(data.gatesFile.gates, project.id, target.branch);
+  const recetteUrl =
+    target.branch === 'validation' ? project.url_validation : target.branch === 'master' ? project.url_prod : null;
   const isCurrent = repo?.current_branch === target.branch;
 
   return (
     <div className="dialog-body">
-      <p className="banner-sub">
-        <span className={`badge badge--${target.branch === 'dev' ? 'dev' : target.branch === 'master' ? 'master' : 'val'}`}>
-          {target.branch}
-        </span>{' '}
-        {project.name}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="banner-sub">
+          <span
+            className={`badge badge--${target.branch === 'dev' ? 'dev' : target.branch === 'master' ? 'master' : 'val'}`}
+          >
+            {target.branch}
+          </span>{' '}
+          {project.name}
+        </p>
+        {project.type === 'app-3-branches' && (
+          <CopyButton
+            value={buildSyncCodeCommand(project.local_path)}
+            label="Copier sync_code.bat"
+            ariaLabel={`Copier sync_code.bat pour ${project.name}`}
+          />
+        )}
+      </div>
+
+      <div>
+        <h3 className="drawer-section">Dernier passage (gates.json)</h3>
+        {latestGate ? (
+          <div className="commit-box flex flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="badge badge--neutral mono">{latestGate.phase}</span>
+              <span className="mono banner-sub">
+                {latestGate.from_branch} → {latestGate.to_branch}
+              </span>
+              <span className={`badge ${verdictBadgeClass(latestGate.validator_verdict)}`}>
+                Validateur : {latestGate.validator_verdict}
+              </span>
+              <span className={`badge ${verdictBadgeClass(latestGate.human_recette)}`}>
+                Recette : {latestGate.human_recette}
+              </span>
+            </div>
+            {latestGate.notes && <p className="banner-sub">{latestGate.notes}</p>}
+          </div>
+        ) : (
+          <p className="banner-sub">Aucun passage consigné pour cette branche.</p>
+        )}
+        <Link to={`/projet/${project.id}`} className="repo-title-link text-xs" onClick={onNavigate}>
+          Ouvrir la fiche projet pour consigner un passage →
+        </Link>
+      </div>
 
       <div>
         <h3 className="drawer-section">Commits récents</h3>
@@ -100,9 +153,9 @@ function DrawerBody({ target, data, now }: { target: BranchTarget; data: Workspa
   );
 }
 
-/** Tiroir latéral de branche (Radix Dialog) : commits, working tree, tickets liés, commandes copiables. */
+/** Tiroir latéral de branche (Radix Dialog) : dernier verdict, commits, working tree, tickets, commandes. */
 export function BranchDrawer() {
-  const { active } = useUi();
+  const { active, close } = useUi();
   const { data, now } = useWorkspace();
   if (active?.type !== 'branch' || !data) return null;
 
@@ -111,9 +164,9 @@ export function BranchDrawer() {
     <Modal
       variant="drawer"
       title={`${project?.name ?? 'Projet'} › ${active.target.branch}`}
-      description="Détail en lecture seule de la branche : commits récents, working tree, tickets liés et commandes copiables."
+      description="Détail en lecture seule de la branche : verdict, commits récents, working tree, tickets liés et commandes copiables."
     >
-      <DrawerBody target={active.target} data={data} now={now} />
+      <DrawerBody target={active.target} data={data} now={now} onNavigate={close} />
     </Modal>
   );
 }

@@ -5,6 +5,7 @@ z.config({ jitless: true });
 // --- 1. Variables d'environnement ---
 export const EnvSchema = z.object({
   VITE_GOOGLE_CLIENT_ID: z.string().trim().min(1).optional(),
+  VITE_DRIVE_FOLDER_ID: z.string().trim().min(1).optional(),
   VITE_FIXTURE_MODE: z.enum(['true', 'false']).optional(),
 });
 export type AppEnv = z.infer<typeof EnvSchema>;

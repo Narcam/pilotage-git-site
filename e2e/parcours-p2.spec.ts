@@ -1,0 +1,153 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const FIXTURE_URL = '/?fixture=1';
+const VIEWPORTS = [
+  { name: 'desktop-1600', width: 1600, height: 900 },
+  { name: 'tablet-1024', width: 1024, height: 768 },
+  { name: 'mobile-390', width: 390, height: 844 },
+] as const;
+
+function attachConsoleErrorGuard(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') {
+      errors.push(`console.error: ${msg.text()}`);
+    }
+  });
+  page.on('pageerror', (err) => {
+    errors.push(`pageerror: ${err.message}`);
+  });
+  return errors;
+}
+
+test.describe('Pilotage Git — Phase P2 (Mode Fixture isolé)', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      window.localStorage.clear();
+    });
+  });
+
+  test('Parcours 3 — Backlog Kanban : ajout rapide, Side-Peek, liaison branche/commit et persistance', async ({
+    page,
+  }) => {
+    const errors = attachConsoleErrorGuard(page);
+    await page.goto(`${FIXTURE_URL}#/backlog`);
+
+    await expect(page.getByRole('heading', { level: 1, name: /Backlog/i })).toBeVisible();
+
+    const todoCol = page.getByRole('region', { name: 'Colonne À faire' });
+    await todoCol.getByRole('button', { name: /\+ Ajouter un ticket/i }).click();
+    await todoCol.getByLabel(/Titre du nouveau ticket/i).fill('Ticket E2E P2 Kanban');
+    await todoCol.getByLabel(/Projet du nouveau ticket/i).selectOption('atelier-chasse-brume');
+    await todoCol.getByRole('button', { name: 'Ajouter', exact: true }).click();
+
+    await expect(todoCol.getByText('Ticket E2E P2 Kanban')).toBeVisible();
+
+    await todoCol.getByRole('button', { name: 'Ticket E2E P2 Kanban' }).click();
+    const drawer = page.getByRole('dialog');
+    await expect(drawer).toBeVisible();
+
+    await drawer.getByLabel(/Branche liée/i).selectOption('validation');
+    await drawer.getByLabel(/Commit lié/i).selectOption('a3f89e2');
+    await drawer.getByLabel(/Statut/i).selectOption('en_validation');
+    await drawer.getByRole('button', { name: 'Enregistrer' }).click();
+    await expect(drawer).toBeHidden();
+
+    const valCol = page.getByRole('region', { name: 'Colonne En validation' });
+    const movedCard = valCol.locator('article').filter({ hasText: 'Ticket E2E P2 Kanban' });
+    await expect(movedCard).toBeVisible();
+    await expect(movedCard.getByText(/validation @ a3f89e2/)).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByRole('region', { name: 'Colonne En validation' }).getByText('Ticket E2E P2 Kanban')).toBeVisible();
+
+    expect(errors).toEqual([]);
+  });
+
+  test('Fiche Projet — tripartition, comparaison branches, consignation passage visible dans BranchDrawer et vue mono-branche', async ({
+    page,
+  }) => {
+    const errors = attachConsoleErrorGuard(page);
+    await page.goto(`${FIXTURE_URL}#/projet/atelier-chasse-brume`);
+
+    await expect(page.getByRole('heading', { level: 1, name: 'Atelier_Chasse_Brume_site' })).toBeVisible();
+    await expect(page.getByText('D:\\Antigravity\\Atelier_Chasse_Brume_site')).toBeVisible();
+    await expect(page.getByText('D:\\Antigravity_Hub\\Le_Chasse_Brume\\Projets\\Chasse Brume - Atelier')).toBeVisible();
+    await expect(page.getByText('H:\\Mon Drive\\IA\\Le Chasse Brume\\Atelier_Drive\\Données')).toBeVisible();
+
+    await expect(page.getByText(/Recette \(validation\)/i)).toBeVisible();
+    await expect(page.getByText(/Déployé \(master\)/i)).toBeVisible();
+    await expect(page.getByText(/Tag v0\.1/i)).toBeVisible();
+
+    await page.getByRole('button', { name: 'Consigner un passage' }).first().click();
+    const modal = page.getByRole('dialog');
+    await expect(modal).toBeVisible();
+    await modal.getByLabel(/Phase/i).fill('P2');
+    await modal.getByLabel(/Verdict/i).selectOption('NO-GO');
+    await modal.getByLabel(/Notes/i).fill('Passage E2E consigné en P2');
+    await modal.getByRole('button', { name: 'Enregistrer le passage' }).click();
+    await expect(modal).toBeHidden();
+
+    await expect(page.getByText('Passage E2E consigné en P2')).toBeVisible();
+
+    // Vérifier visibilité immédiate dans BranchDrawer depuis le Portefeuille
+    await page.goto(`${FIXTURE_URL}#/`);
+    const atelierCard = page.locator('article').filter({ hasText: 'Atelier_Chasse_Brume_site' }).first();
+    await atelierCard.getByRole('button', { name: /validation/i }).first().click();
+    const drawer = page.getByRole('dialog');
+    await expect(drawer.getByText('Passage E2E consigné en P2')).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    // Vue dédiée mono-branche (zéro faux rail dev -> validation -> master)
+    await page.goto(`${FIXTURE_URL}#/projet/gemini-config`);
+    await expect(page.getByRole('heading', { level: 1, name: 'GeminiConfig' })).toBeVisible();
+    await expect(page.getByText(/Branche unique/i)).toBeVisible();
+    await expect(page.getByText(/Lot en recette/i)).toHaveCount(0);
+
+    expect(errors).toEqual([]);
+  });
+
+  test('+ Projet — validation stricte bloque "toto" dans le chemin du dépôt Git', async ({ page }) => {
+    const errors = attachConsoleErrorGuard(page);
+    await page.goto(FIXTURE_URL);
+
+    await page.getByRole('button', { name: /\+?\s*Projet/i }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel(/Nom du projet/i).fill('Projet_Chemin_Invalide');
+    await dialog.getByLabel(/Chemin du dépôt Git/i).fill('toto');
+    await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+
+    await expect(dialog.getByText(/chemin Windows valide/i)).toBeVisible();
+    await expect(dialog).toBeVisible();
+
+    expect(errors).toEqual([]);
+  });
+
+  for (const vp of VIEWPORTS) {
+    test(`Responsive P2 & 0 débordement — ${vp.name} (${vp.width}x${vp.height})`, async ({ page }) => {
+      const errors = attachConsoleErrorGuard(page);
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+
+      for (const route of ['#/projet/atelier-chasse-brume', '#/backlog']) {
+        await page.goto(`${FIXTURE_URL}${route}`);
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+
+        const hasHorizontalOverflow = await page.evaluate(() => {
+          return document.documentElement.scrollWidth > document.documentElement.clientWidth + 1;
+        });
+        expect(hasHorizontalOverflow).toBe(false);
+      }
+
+      if (vp.width === 390) {
+        await page.getByRole('button', { name: /Rechercher/i }).click();
+        const cmdInput = page.locator('.cmdk-input');
+        await expect(cmdInput).toBeVisible();
+        const box = await cmdInput.boundingBox();
+        expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+        await page.keyboard.press('Escape');
+      }
+
+      expect(errors).toEqual([]);
+    });
+  }
+});

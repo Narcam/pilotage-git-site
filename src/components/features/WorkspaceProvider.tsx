@@ -1,17 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ZodError } from 'zod';
 import { WorkspaceContext, type WorkspaceContextValue } from '../../hooks/workspaceContext';
-import { DriveAuthError, DriveConflictError } from '../../lib/driveClient';
+import { DriveAuthError, DriveConflictError, type WritableDataFileName } from '../../lib/driveClient';
 import { DriveSetupError } from '../../lib/driveSource';
 import { createRuntime, storeFolderId } from '../../lib/runtime';
-import type { Project } from '../../lib/schemas';
+import type { Gate, Project, Ticket } from '../../lib/schemas';
 import { createTabSync, type TabSyncHandle } from '../../lib/tabSync';
-import type { AddProjectResult, ConflictInfo, LoadStatus, WorkspaceData } from '../../types';
-
-interface FetchOptions {
-  retry?: boolean;
-  silent?: boolean;
-}
+import type { ConflictInfo, DriveMetaPair, LoadStatus, MutationResult, WorkspaceData } from '../../types';
 
 function toMessage(error: unknown): string {
   if (error instanceof ZodError) return 'Un fichier Drive ne respecte pas le schéma attendu.';
@@ -32,7 +27,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const tabSyncRef = useRef<TabSyncHandle | null>(null);
 
   const fetchData = useCallback(
-    (options?: FetchOptions): Promise<void> =>
+    (options?: { retry?: boolean; silent?: boolean }): Promise<void> =>
       source.load({ retry: options?.retry }).then(
         (next) => {
           dataRef.current = next;
@@ -81,19 +76,20 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     void fetchData({ silent: true });
   }, [fetchData]);
 
-  const addProject = useCallback(
-    async (project: Project): Promise<AddProjectResult> => {
+  const commitMutation = useCallback(
+    async (
+      fileName: WritableDataFileName,
+      persist: (current: WorkspaceData) => Promise<{ next: WorkspaceData; meta: DriveMetaPair }>,
+    ): Promise<MutationResult> => {
       const current = dataRef.current;
       if (!current) return { ok: false, message: 'Données non chargées : réessayez après le chargement.' };
-      const nextFile = { ...current.projectsFile, projects: [...current.projectsFile.projects, project] };
       try {
-        const meta = await source.saveProjects(nextFile, current.projectsMeta);
-        const next = { ...current, projectsFile: nextFile, projectsMeta: meta };
+        const { next, meta } = await persist(current);
         dataRef.current = next;
         setData(next);
-        setStatus('success');
+        setStatus(next.projectsFile.projects.some((item) => !item.archived) ? 'success' : 'empty');
         setConflict(null);
-        tabSyncRef.current?.notifyFileUpdated('projects.json', meta.headRevisionId);
+        tabSyncRef.current?.notifyFileUpdated(fileName, meta.headRevisionId);
         return { ok: true };
       } catch (error) {
         if (error instanceof DriveConflictError) {
@@ -103,7 +99,48 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         return { ok: false, message: toMessage(error) };
       }
     },
-    [source],
+    [],
+  );
+
+  const addProject = useCallback(
+    (project: Project) =>
+      commitMutation('projects.json', async (current) => {
+        const projectsFile = { ...current.projectsFile, projects: [...current.projectsFile.projects, project] };
+        const meta = await source.saveProjects(projectsFile, current.projectsMeta);
+        return { next: { ...current, projectsFile, projectsMeta: meta }, meta };
+      }),
+    [commitMutation, source],
+  );
+
+  const updateProject = useCallback(
+    (project: Project) =>
+      commitMutation('projects.json', async (current) => {
+        const projects = current.projectsFile.projects.map((item) => (item.id === project.id ? project : item));
+        const projectsFile = { ...current.projectsFile, projects };
+        const meta = await source.saveProjects(projectsFile, current.projectsMeta);
+        return { next: { ...current, projectsFile, projectsMeta: meta }, meta };
+      }),
+    [commitMutation, source],
+  );
+
+  const saveTickets = useCallback(
+    (tickets: Ticket[]) =>
+      commitMutation('tickets.json', async (current) => {
+        const ticketsFile = { ...current.ticketsFile, tickets };
+        const meta = await source.saveTickets(ticketsFile, current.ticketsMeta);
+        return { next: { ...current, ticketsFile, ticketsMeta: meta }, meta };
+      }),
+    [commitMutation, source],
+  );
+
+  const addGate = useCallback(
+    (gate: Gate) =>
+      commitMutation('gates.json', async (current) => {
+        const gatesFile = { ...current.gatesFile, gates: [gate, ...current.gatesFile.gates] };
+        const meta = await source.saveGates(gatesFile, current.gatesMeta);
+        return { next: { ...current, gatesFile, gatesMeta: meta }, meta };
+      }),
+    [commitMutation, source],
   );
 
   const connectDrive = useCallback(
@@ -132,37 +169,13 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<WorkspaceContextValue>(
     () => ({
-      status,
-      data,
-      errorMessage,
-      isFixture: source.kind === 'fixture',
-      now: source.now(),
-      auth,
-      conflict,
-      retry,
-      reloadFromDrive,
-      dismissConflict,
-      connectDrive,
-      addProject,
-      setDraftActive,
-      setDraftSnapshot,
-      getDraftSnapshot,
+      status, data, errorMessage, isFixture: source.kind === 'fixture', now: source.now(), auth, conflict,
+      retry, reloadFromDrive, dismissConflict, connectDrive, addProject, updateProject, saveTickets, addGate,
+      setDraftActive, setDraftSnapshot, getDraftSnapshot,
     }),
     [
-      status,
-      data,
-      errorMessage,
-      source,
-      auth,
-      conflict,
-      retry,
-      reloadFromDrive,
-      dismissConflict,
-      connectDrive,
-      addProject,
-      setDraftActive,
-      setDraftSnapshot,
-      getDraftSnapshot,
+      status, data, errorMessage, source, auth, conflict, retry, reloadFromDrive, dismissConflict, connectDrive,
+      addProject, updateProject, saveTickets, addGate, setDraftActive, setDraftSnapshot, getDraftSnapshot,
     ],
   );
 

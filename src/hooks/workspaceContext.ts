@@ -1,7 +1,7 @@
 import { createContext } from 'react';
 import type { DriveAuth } from '../lib/driveAuth';
-import type { Project } from '../lib/schemas';
-import type { AddProjectResult, ConflictInfo, LoadStatus, WorkspaceData } from '../types';
+import type { Gate, Project, Ticket } from '../lib/schemas';
+import type { ConflictInfo, LoadStatus, MutationResult, WorkspaceData } from '../types';
 
 export interface WorkspaceContextValue {
   status: LoadStatus;
@@ -15,7 +15,10 @@ export interface WorkspaceContextValue {
   reloadFromDrive: () => void;
   dismissConflict: () => void;
   connectDrive: (folderId: string) => Promise<string | null>;
-  addProject: (project: Project) => Promise<AddProjectResult>;
+  addProject: (project: Project) => Promise<MutationResult>;
+  updateProject: (project: Project) => Promise<MutationResult>;
+  saveTickets: (tickets: Ticket[]) => Promise<MutationResult>;
+  addGate: (gate: Gate) => Promise<MutationResult>;
   setDraftActive: (active: boolean) => void;
   setDraftSnapshot: (json: string | null) => void;
   getDraftSnapshot: () => string | null;

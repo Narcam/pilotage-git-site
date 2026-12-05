@@ -30,7 +30,7 @@ export function Topbar() {
         <button
           type="button"
           className="cmdk-trigger"
-          aria-label="Ouvrir la palette de commandes (Ctrl+K)"
+          aria-label="Rechercher… Ctrl K"
           onClick={() => ui.open({ type: 'palette' })}
         >
           <Icon name="search" size={16} />

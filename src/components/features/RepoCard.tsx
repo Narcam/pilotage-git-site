@@ -1,7 +1,9 @@
 import { Fragment } from 'react';
 import { Link } from 'react-router-dom';
 import { useUi } from '../../hooks/useUi';
+import { buildSyncCodeCommand } from '../../lib/commands';
 import type { RepoView } from '../../lib/portfolio';
+import { CopyButton } from '../ui/CopyButton';
 
 const PILL_CLASS: Record<string, string> = { dev: 'dev', validation: 'val', master: 'master' };
 
@@ -55,7 +57,11 @@ export function RepoCard({ view }: { view: RepoView }) {
       ) : (
         <div className="branch-rail">
           <span className="badge badge--master mono">master</span>
-          {head && <span className="repo-path mb-0">{head.short_hash} · {head.message}</span>}
+          {head && (
+            <span className="repo-path mb-0">
+              {head.short_hash} · {head.message}
+            </span>
+          )}
         </div>
       )}
 
@@ -65,6 +71,13 @@ export function RepoCard({ view }: { view: RepoView }) {
         {repo?.latest_tag && <span className="badge badge--master mono">{repo.latest_tag}</span>}
         {alert && <span className="badge badge--alert">Alerte autosync</span>}
         {repo && dirty === 0 && !alert && <span className="badge badge--neutral">Working tree propre</span>}
+        {isApp && (
+          <CopyButton
+            value={buildSyncCodeCommand(project.local_path)}
+            label="Copier sync_code.bat"
+            ariaLabel={`Copier sync_code.bat pour ${project.name}`}
+          />
+        )}
       </div>
     </article>
   );

@@ -15,6 +15,8 @@ export interface WorkspaceData {
   gatesFile: GatesFile;
   snapshot: GitSnapshot | null;
   projectsMeta: DriveMetaPair;
+  ticketsMeta: DriveMetaPair;
+  gatesMeta: DriveMetaPair;
 }
 
 export interface DataSource {
@@ -22,6 +24,8 @@ export interface DataSource {
   now: () => Date;
   load: (options?: { retry?: boolean }) => Promise<WorkspaceData>;
   saveProjects: (file: ProjectsFile, expected: DriveMetaPair) => Promise<DriveMetaPair>;
+  saveTickets: (file: TicketsFile, expected: DriveMetaPair) => Promise<DriveMetaPair>;
+  saveGates: (file: GatesFile, expected: DriveMetaPair) => Promise<DriveMetaPair>;
 }
 
 export type ConflictKind = 'tab' | 'preflight';
@@ -41,6 +45,9 @@ export type ActiveDialog =
   | { type: 'add-project' }
   | { type: 'settings' }
   | { type: 'branch'; target: BranchTarget }
+  | { type: 'ticket'; ticketId: string }
+  | { type: 'add-gate'; projectId: string; defaultFromBranch?: 'dev' | 'validation' }
   | { type: 'inspect'; repoName: string };
 
-export type AddProjectResult = { ok: true } | { ok: false; message: string };
+export type MutationResult = { ok: true } | { ok: false; message: string };
+export type AddProjectResult = MutationResult;

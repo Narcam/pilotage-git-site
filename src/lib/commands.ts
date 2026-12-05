@@ -19,6 +19,14 @@ export function buildRollbackCommand(headShortHash: string | null): string | nul
   return headShortHash ? `git revert ${headShortHash} --no-edit` : null;
 }
 
+/** Commande de synchronisation globale des dépôts de pilotage (Hub Git). */
+export const AUTOSYNC_COMMAND = 'cmd.exe /c "%USERPROFILE%\\.gemini\\config\\autosync.bat"';
+
+/** Commande de synchronisation manuelle d'une application 3 branches. */
+export function buildSyncCodeCommand(localPath: string): string {
+  return `cmd.exe /c "${localPath}\\sync_code.bat"`;
+}
+
 /** Commandes de diagnostic copiables pour une alerte autosync.bat. */
 export function buildDiagnosticCommands(localPath: string): string[] {
   return [`git -C "${localPath}" status`, `git -C "${localPath}" pull --rebase origin master`];

@@ -123,6 +123,74 @@
   outline: none;
 }
 
+/* Fiche Projet & Backlog P2 */
+.tripartition-grid {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.backlog-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 220px)) auto;
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.backlog-archive-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.kanban-col--drop {
+  border-color: var(--border-accent);
+  background: var(--bg-hover);
+}
+
+.ticket-title-btn {
+  text-align: left;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+  line-height: 1.4;
+}
+
+.ticket-title-btn:hover {
+  color: var(--badge-link-text);
+  text-decoration: underline;
+}
+
+.kanban-move-select {
+  font-size: 11px;
+  padding: 5px 8px;
+}
+
+.fab-ticket {
+  position: fixed;
+  right: 16px;
+  bottom: calc(var(--bottom-nav-h) + 14px);
+  z-index: 26;
+  border-radius: 999px;
+  padding: 0 16px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+@media (max-width: 1120px) {
+  .tripartition-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .backlog-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 767px) {
   .mobile-only {
     display: inline-flex;
@@ -130,6 +198,10 @@
 
   .rail-arrow {
     display: none;
+  }
+
+  .backlog-filters {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   /* Feuille basse plein écran pour le tiroir de branche */
@@ -142,11 +214,12 @@
     border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   }
 
-  /* Cibles tactiles >= 44x44 px, y compris badges cliquables, .kbd et .cmdk-item */
+  /* Cibles tactiles >= 44x44 px, y compris badges cliquables, .kbd, .cmdk-input et .cmdk-item */
   a.badge,
   button.badge,
   button.kbd,
   .kbd,
+  .cmdk-input,
   .cmdk-item,
   .icon-btn,
   .repo-title-link,

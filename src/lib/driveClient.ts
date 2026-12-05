@@ -66,9 +66,15 @@ export class DriveClient {
   private readonly getAccessToken: () => string | null;
   private readonly fetchImpl: typeof fetch;
 
-  constructor(getAccessToken: () => string | null, fetchImpl: typeof fetch = fetch) {
+  constructor(getAccessToken: () => string | null, fetchImpl?: typeof fetch) {
     this.getAccessToken = getAccessToken;
-    this.fetchImpl = fetchImpl;
+    if (!fetchImpl) {
+      this.fetchImpl = (input, init) => globalThis.fetch(input, init);
+    } else if (fetchImpl === globalThis.fetch) {
+      this.fetchImpl = globalThis.fetch.bind(globalThis);
+    } else {
+      this.fetchImpl = (input, init) => fetchImpl(input, init);
+    }
   }
 
   private requireToken(): string {

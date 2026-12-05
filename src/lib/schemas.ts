@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+z.config({ jitless: true });
+
 // --- 1. Variables d'environnement ---
 export const EnvSchema = z.object({
   VITE_GOOGLE_CLIENT_ID: z.string().trim().min(1).optional(),

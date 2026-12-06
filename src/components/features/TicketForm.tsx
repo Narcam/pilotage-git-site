@@ -74,6 +74,7 @@ export function TicketForm({ ticket }: { ticket: Ticket }) {
         description: description.trim(),
         project_id: projectId,
         status,
+        order: status === ticket.status ? ticket.order : null,
         priority,
         type,
         linked_branch: isGeneral ? null : linkedBranch || null,

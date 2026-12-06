@@ -26,9 +26,12 @@ export interface DriveReadResult<T> {
 }
 
 export class DriveAuthError extends Error {
-  constructor(message = 'Session Google Drive expirée ou non autorisée.') {
+  readonly status?: number;
+
+  constructor(message = 'Session Google Drive expirée ou non autorisée.', status?: number) {
     super(message);
     this.name = 'DriveAuthError';
+    this.status = status;
   }
 }
 
@@ -92,7 +95,7 @@ export class DriveClient {
 
     const response = await this.fetchImpl(url, { ...init, headers });
     if (response.status === 401 || response.status === 403) {
-      throw new DriveAuthError();
+      throw new DriveAuthError(undefined, response.status);
     }
     return response;
   }

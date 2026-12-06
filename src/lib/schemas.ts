@@ -38,7 +38,7 @@ export type ProjectsFile = z.infer<typeof ProjectsFileSchema>;
 // --- 3. tickets.json (Propriétaire : App web via Drive v3) ---
 export const TicketTypeSchema = z.enum(['bug', 'evolution', 'dette']);
 export const TicketPrioritySchema = z.enum(['critique', 'haute', 'normale', 'basse']);
-export const TicketStatusSchema = z.enum(['a_faire', 'en_cours', 'en_validation', 'termine']);
+export const TicketStatusSchema = z.enum(['a_faire', 'en_attente', 'en_cours', 'en_validation', 'termine']);
 
 export type TicketType = z.infer<typeof TicketTypeSchema>;
 export type TicketPriority = z.infer<typeof TicketPrioritySchema>;
@@ -54,6 +54,7 @@ export const TicketSchema = z.object({
   status: TicketStatusSchema,
   linked_branch: z.string().trim().min(1).nullable().default(null),
   linked_commit: z.string().trim().min(1).nullable().default(null),
+  order: z.number().int().nullable().default(null),
   archived: z.boolean().default(false),
   created_at: z.string().min(1),
   updated_at: z.string().min(1),

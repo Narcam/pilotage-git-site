@@ -16,6 +16,7 @@ export type TicketCategoryFilter = 'all' | 'general' | 'apps' | 'mono';
 
 export const TICKET_STATUSES: readonly { id: TicketStatus; label: string }[] = [
   { id: 'a_faire', label: 'À faire' },
+  { id: 'en_attente', label: 'En attente' },
   { id: 'en_cours', label: 'En cours' },
   { id: 'en_validation', label: 'En validation' },
   { id: 'termine', label: 'Terminé' },
@@ -96,6 +97,83 @@ export function updateTicketInList(
   return tickets.map((ticket) =>
     ticket.id === id ? TicketSchema.parse({ ...ticket, ...patch, updated_at: nowIso }) : ticket,
   );
+}
+
+function compareCreatedAt(a: Ticket, b: Ticket): number {
+  const timeA = Date.parse(a.created_at);
+  const timeB = Date.parse(b.created_at);
+  if (Number.isFinite(timeA) && Number.isFinite(timeB) && timeA !== timeB) {
+    return timeA - timeB;
+  }
+  const strCmp = a.created_at.localeCompare(b.created_at);
+  return strCmp !== 0 ? strCmp : a.id.localeCompare(b.id);
+}
+
+/** Trie les tickets d'une colonne : `order` numérique d'abord, puis ordre chronologique (`created_at`). */
+export function sortColumnTickets(tickets: readonly Ticket[]): Ticket[] {
+  return [...tickets].sort((a, b) => {
+    if (a.order !== null && b.order !== null && a.order !== b.order) {
+      return a.order - b.order;
+    }
+    if (a.order !== null && b.order === null) return -1;
+    if (a.order === null && b.order !== null) return 1;
+    return compareCreatedAt(a, b);
+  });
+}
+
+function normalizeColumnOrder(
+  columnTickets: readonly Ticket[],
+  movingId: string,
+  nowIso: string,
+): Map<string, Ticket> {
+  const result = new Map<string, Ticket>();
+  columnTickets.forEach((ticket, index) => {
+    const changed = ticket.id === movingId || ticket.order !== index;
+    result.set(
+      ticket.id,
+      changed ? TicketSchema.parse({ ...ticket, order: index, updated_at: nowIso }) : ticket,
+    );
+  });
+  return result;
+}
+
+/**
+ * Déplace un ticket vers `targetStatus` à la position `targetIndex` et normalise `order` (`0, 1, 2, …`)
+ * dans la ou les colonnes impactées, en mettant à jour `updated_at`.
+ */
+export function reorderTickets(
+  tickets: readonly Ticket[],
+  ticketId: string,
+  targetStatus: TicketStatus,
+  targetIndex: number,
+  nowIso: string,
+): Ticket[] {
+  const moving = tickets.find((ticket) => ticket.id === ticketId);
+  if (!moving) return [...tickets];
+
+  const sourceStatus = moving.status;
+  const targetCol = sortColumnTickets(
+    tickets.filter((ticket) => ticket.status === targetStatus && ticket.id !== ticketId),
+  );
+  const clampedIndex = Math.max(0, Math.min(targetIndex, targetCol.length));
+  const movedTicket = TicketSchema.parse({
+    ...moving,
+    status: targetStatus,
+    updated_at: nowIso,
+  });
+  targetCol.splice(clampedIndex, 0, movedTicket);
+
+  const updates = normalizeColumnOrder(targetCol, ticketId, nowIso);
+  if (sourceStatus !== targetStatus) {
+    const sourceCol = sortColumnTickets(
+      tickets.filter((ticket) => ticket.status === sourceStatus && ticket.id !== ticketId),
+    );
+    for (const [id, updated] of normalizeColumnOrder(sourceCol, ticketId, nowIso)) {
+      updates.set(id, updated);
+    }
+  }
+
+  return tickets.map((ticket) => updates.get(ticket.id) ?? ticket);
 }
 
 /** Filtre les tickets par projet, catégorie, type, priorité et état d'archivage. */

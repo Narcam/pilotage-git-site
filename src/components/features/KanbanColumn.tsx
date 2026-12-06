@@ -16,11 +16,24 @@ interface KanbanColumnProps {
   onStartAdd: () => void;
   onCancelAdd: () => void;
   onOpen: (ticketId: string) => void;
-  onMove: (ticketId: string, nextStatus: TicketStatus) => Promise<void>;
+  onMoveStatus: (ticketId: string, nextStatus: TicketStatus) => Promise<void>;
+  onDropOnCard: (
+    draggedId: string,
+    targetStatus: TicketStatus,
+    targetTicketId: string,
+    position: 'before' | 'after',
+  ) => Promise<void>;
+  onDropToColumnEnd: (draggedId: string, targetStatus: TicketStatus) => Promise<void>;
+  onStepOrder: (
+    ticketId: string,
+    status: TicketStatus,
+    direction: 'up' | 'down',
+    visibleIds: readonly string[],
+  ) => Promise<void>;
   onQuickAdd: (status: TicketStatus, title: string, projectId: string) => Promise<boolean>;
 }
 
-/** Colonne Kanban : cartes déplaçables et ajout rapide (incluant le projet virtuel Général). */
+/** Colonne Kanban : cartes déplaçables/réordonnables (DnD + contrôles accessibles) et ajout rapide. */
 export function KanbanColumn({
   status,
   label,
@@ -34,16 +47,20 @@ export function KanbanColumn({
   onStartAdd,
   onCancelAdd,
   onOpen,
-  onMove,
+  onMoveStatus,
+  onDropOnCard,
+  onDropToColumnEnd,
+  onStepOrder,
   onQuickAdd,
 }: KanbanColumnProps) {
   const [title, setTitle] = useState('');
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
-  const [dragOver, setDragOver] = useState(false);
+  const [dropTarget, setDropTarget] = useState<{ ticketId: string; position: 'before' | 'after' } | 'end' | null>(null);
   const [busy, setBusy] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const projectId = selectedProjectId ?? defaultProjectId;
+  const visibleIds = tickets.map((ticket) => ticket.id);
 
   useEffect(() => {
     if (isAdding && !hiddenOnMobile) {
@@ -67,19 +84,24 @@ export function KanbanColumn({
   return (
     <section
       id={panelId}
-      className={`kanban-col ${dragOver ? 'kanban-col--drop' : ''}`}
+      className={`kanban-col ${dropTarget !== null ? 'kanban-col--drop' : ''}`}
       data-mobile-hidden={hiddenOnMobile ? 'true' : 'false'}
       aria-label={`Colonne ${label}`}
       onDragOver={(event) => {
         event.preventDefault();
-        setDragOver(true);
+        event.dataTransfer.dropEffect = 'move';
+        setDropTarget('end');
       }}
-      onDragLeave={() => setDragOver(false)}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          setDropTarget(null);
+        }
+      }}
       onDrop={(event) => {
         event.preventDefault();
-        setDragOver(false);
+        setDropTarget(null);
         const ticketId = event.dataTransfer.getData('text/plain');
-        if (ticketId) void onMove(ticketId, status);
+        if (ticketId) void onDropToColumnEnd(ticketId, status);
       }}
     >
       <div className="kanban-col-head">
@@ -88,9 +110,30 @@ export function KanbanColumn({
       </div>
 
       <div className="flex flex-col gap-2">
-        {tickets.map((ticket) => (
-          <TicketCard key={ticket.id} ticket={ticket} projects={allProjects} onOpen={onOpen} onMove={onMove} />
+        {tickets.map((ticket, index) => (
+          <TicketCard
+            key={ticket.id}
+            ticket={ticket}
+            projects={allProjects}
+            dropIndicator={
+              dropTarget !== null && dropTarget !== 'end' && dropTarget.ticketId === ticket.id
+                ? dropTarget.position
+                : null
+            }
+            canMoveUp={index > 0}
+            canMoveDown={index < tickets.length - 1}
+            onOpen={onOpen}
+            onMoveStatus={onMoveStatus}
+            onStepOrder={(direction) => void onStepOrder(ticket.id, status, direction, visibleIds)}
+            onCardDragOver={(position) => setDropTarget({ ticketId: ticket.id, position })}
+            onCardDragEnd={() => setDropTarget(null)}
+            onCardDrop={(draggedId, position) => {
+              setDropTarget(null);
+              if (draggedId) void onDropOnCard(draggedId, status, ticket.id, position);
+            }}
+          />
         ))}
+        {dropTarget === 'end' && tickets.length > 0 && <div className="kanban-drop-line" aria-hidden="true" />}
       </div>
 
       {isAdding ? (

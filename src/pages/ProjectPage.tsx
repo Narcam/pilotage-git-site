@@ -3,6 +3,7 @@ import { AsyncView } from '../components/features/AsyncView';
 import { ProjectBranches } from '../components/features/ProjectBranches';
 import { ProjectGates } from '../components/features/ProjectGates';
 import { ProjectHeader } from '../components/features/ProjectHeader';
+import { ProjectScenarios } from '../components/features/ProjectScenarios';
 import { ProjectTickets } from '../components/features/ProjectTickets';
 import { PageHeader } from '../components/ui/PageHeader';
 import { EmptyState } from '../components/ui/StateViews';
@@ -39,10 +40,11 @@ export function ProjectPage() {
             <>
               <ProjectHeader project={current} repo={repo} />
               <ProjectBranches project={current} repo={repo} now={now} />
-              <div className="project-bottom-grid">
+              <div className="project-bottom-grid mb-4">
                 <ProjectGates project={current} gates={loaded.gatesFile.gates} now={now} />
                 <ProjectTickets project={current} tickets={loaded.ticketsFile.tickets} />
               </div>
+              <ProjectScenarios project={current} repo={repo} />
             </>
           );
         }}

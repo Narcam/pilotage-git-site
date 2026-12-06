@@ -35,6 +35,9 @@ test.describe('Pilotage Git — Phase P2 (Mode Fixture isolé)', () => {
 
     await expect(page.getByRole('heading', { level: 1, name: /Backlog/i })).toBeVisible();
 
+    const columnTitles = await page.locator('.kanban-col .kanban-col-head > span:first-child').allInnerTexts();
+    expect(columnTitles).toEqual(['À faire', 'En attente', 'En cours', 'En validation', 'Terminé']);
+
     const todoCol = page.getByRole('region', { name: 'Colonne À faire' });
     await todoCol.getByRole('button', { name: /\+ Ajouter un ticket/i }).click();
     await todoCol.getByLabel(/Titre du nouveau ticket/i).fill('Ticket E2E P2 Kanban');
@@ -43,7 +46,26 @@ test.describe('Pilotage Git — Phase P2 (Mode Fixture isolé)', () => {
 
     await expect(todoCol.getByText('Ticket E2E P2 Kanban')).toBeVisible();
 
-    await todoCol.getByRole('button', { name: 'Ticket E2E P2 Kanban' }).click();
+    // Réordonnancement intra-colonne (Monter en tête de colonne) + persistance après rechargement
+    const createdCard = todoCol.locator('article').filter({ hasText: 'Ticket E2E P2 Kanban' });
+    await createdCard.getByRole('button', { name: /^Monter / }).click();
+    await createdCard.getByRole('button', { name: /^Monter / }).click();
+    await expect(todoCol.locator('article').first()).toContainText('Ticket E2E P2 Kanban');
+
+    await page.reload();
+    const todoAfterReload = page.getByRole('region', { name: 'Colonne À faire' });
+    await expect(todoAfterReload.locator('article').first()).toContainText('Ticket E2E P2 Kanban');
+
+    // Déplacement vers En attente + persistance, puis liaison dans Side-Peek vers En validation
+    await todoAfterReload
+      .locator('article')
+      .first()
+      .getByLabel(/Déplacer .* vers une colonne/)
+      .selectOption('en_attente');
+    const waitingCol = page.getByRole('region', { name: 'Colonne En attente' });
+    await expect(waitingCol.getByText('Ticket E2E P2 Kanban')).toBeVisible();
+
+    await waitingCol.getByRole('button', { name: 'Ticket E2E P2 Kanban' }).click();
     const drawer = page.getByRole('dialog');
     await expect(drawer).toBeVisible();
 
@@ -147,6 +169,20 @@ test.describe('Pilotage Git — Phase P2 (Mode Fixture isolé)', () => {
       }
 
       if (vp.width === 390) {
+        const tabs = page.getByRole('tablist', { name: 'Colonnes du Backlog' }).getByRole('tab');
+        await expect(tabs).toHaveCount(5);
+        await expect(tabs.nth(1)).toContainText('En attente');
+        const waitingTabBox = await tabs.nth(1).boundingBox();
+        expect(waitingTabBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+        await tabs.nth(1).click();
+        await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+        await tabs.nth(0).click();
+
+        const upBtn = page.locator('article.ticket-card button.icon-btn').first();
+        const upBox = await upBtn.boundingBox();
+        expect(upBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+        expect(upBox?.width ?? 0).toBeGreaterThanOrEqual(44);
+
         await page.getByRole('button', { name: /Rechercher/i }).click();
         const cmdInput = page.locator('.cmdk-input');
         await expect(cmdInput).toBeVisible();

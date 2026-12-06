@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialFixtureState } from './fixtureData';
-import { EnvSchema, GitSnapshotSchema, ProjectSchema, ProjectsFileSchema } from './schemas';
+import { EnvSchema, GitSnapshotSchema, ProjectSchema, ProjectsFileSchema, TicketSchema, TicketsFileSchema } from './schemas';
 
 const baseProject = {
   id: 'demo',
@@ -38,5 +38,23 @@ describe('schémas Zod', () => {
   it('valide l environnement avec champs optionnels', () => {
     expect(EnvSchema.safeParse({}).success).toBe(true);
     expect(EnvSchema.safeParse({ VITE_FIXTURE_MODE: 'oui' }).success).toBe(false);
+  });
+
+  it('assure la rétrocompatibilité tickets.json sans champ order et accepte le statut en_attente', () => {
+    const legacyTicket = TicketSchema.parse({
+      id: 'T-100',
+      project_id: 'pilotage-git-site',
+      title: 'Ticket historique',
+      type: 'evolution',
+      priority: 'normale',
+      status: 'en_attente',
+      created_at: '2026-11-28T09:00:00Z',
+      updated_at: '2026-11-28T09:00:00Z',
+    });
+    expect(legacyTicket.order).toBeNull();
+    expect(legacyTicket.status).toBe('en_attente');
+
+    const parsedFile = TicketsFileSchema.safeParse({ schema_version: 1, tickets: [legacyTicket] });
+    expect(parsedFile.success).toBe(true);
   });
 });

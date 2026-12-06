@@ -32,19 +32,29 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setStatus(next.projectsFile.projects.length > 0 ? 'success' : 'empty');
   }, []);
 
+  const handleAuthError = useCallback(
+    (error: unknown): boolean => {
+      if (!(error instanceof DriveAuthError)) return false;
+      if (error.status === 401) auth.clearToken();
+      setErrorMessage(toWorkspaceMessage(error));
+      setStatus('signed_out');
+      return true;
+    },
+    [auth],
+  );
+
   const fetchData = useCallback(
     (options?: { retry?: boolean; silent?: boolean }): Promise<void> =>
       source.load({ retry: options?.retry }).then(applyLoaded, (error: unknown) => {
+        if (handleAuthError(error)) return;
         if (options?.silent && dataRef.current) return;
         setErrorMessage(toWorkspaceMessage(error));
-        setStatus(error instanceof DriveAuthError || error instanceof DriveSetupError ? 'signed_out' : 'error');
+        setStatus(error instanceof DriveSetupError ? 'signed_out' : 'error');
       }),
-    [applyLoaded, source],
+    [applyLoaded, handleAuthError, source],
   );
 
-  useEffect(() => {
-    void fetchData();
-  }, [fetchData]);
+  useEffect(() => { void fetchData(); }, [fetchData]);
 
   useEffect(() => {
     const handle = createTabSync(
@@ -53,21 +63,13 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         else void fetchData({ silent: true });
       },
       undefined,
-      () => {
-        if (!draftActiveRef.current) void fetchData({ silent: true });
-      },
+      () => { if (!draftActiveRef.current) void fetchData({ silent: true }); },
     );
     tabSyncRef.current = handle;
-    return () => {
-      handle.close();
-      tabSyncRef.current = null;
-    };
+    return () => { handle.close(); tabSyncRef.current = null; };
   }, [fetchData]);
 
-  const retry = useCallback(() => {
-    setStatus('loading');
-    void fetchData({ retry: true });
-  }, [fetchData]);
+  const retry = useCallback(() => { setStatus('loading'); void fetchData({ retry: true }); }, [fetchData]);
 
   const reloadFromDrive = useCallback(async (): Promise<MutationResult> => {
     setConflict(null);
@@ -79,16 +81,16 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setLastRefreshedAt(formatTimeHms(new Date()));
       return { ok: true };
     } catch (error) {
-      const isAuthIssue = error instanceof DriveAuthError || error instanceof DriveSetupError;
+      const isAuthIssue = handleAuthError(error) || error instanceof DriveSetupError;
       const message = isAuthIssue
         ? 'Session Google Drive expirée ou non autorisée : reconnectez-vous dans Paramètres.'
         : toWorkspaceMessage(error);
-      setRefreshError(message);
+      if (!(error instanceof DriveAuthError)) setRefreshError(message);
       return { ok: false, message };
     } finally {
       setIsRefreshing(false);
     }
-  }, [applyLoaded, source]);
+  }, [applyLoaded, handleAuthError, source]);
 
   const commitMutation = useCallback(
     async (
@@ -104,6 +106,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         tabSyncRef.current?.notifyFileUpdated(fileName, meta.headRevisionId);
         return { ok: true };
       } catch (error) {
+        handleAuthError(error);
         if (error instanceof DriveConflictError) {
           setConflict({ kind: 'preflight', fileName: error.fileName });
           return { ok: false, message: 'Une version plus récente existe sur Drive : votre brouillon est conservé.' };
@@ -111,47 +114,43 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         return { ok: false, message: toWorkspaceMessage(error) };
       }
     },
-    [applyLoaded],
+    [applyLoaded, handleAuthError],
   );
 
   const addProject = useCallback(
-    (project: Project) =>
-      commitMutation('projects.json', async (current) => {
-        const projectsFile = { ...current.projectsFile, projects: [...current.projectsFile.projects, project] };
-        const meta = await source.saveProjects(projectsFile, current.projectsMeta);
-        return { next: { ...current, projectsFile, projectsMeta: meta }, meta };
-      }),
+    (project: Project) => commitMutation('projects.json', async (current) => {
+      const projectsFile = { ...current.projectsFile, projects: [...current.projectsFile.projects, project] };
+      const meta = await source.saveProjects(projectsFile, current.projectsMeta);
+      return { next: { ...current, projectsFile, projectsMeta: meta }, meta };
+    }),
     [commitMutation, source],
   );
 
   const updateProject = useCallback(
-    (project: Project) =>
-      commitMutation('projects.json', async (current) => {
-        const projects = current.projectsFile.projects.map((item) => (item.id === project.id ? project : item));
-        const projectsFile = { ...current.projectsFile, projects };
-        const meta = await source.saveProjects(projectsFile, current.projectsMeta);
-        return { next: { ...current, projectsFile, projectsMeta: meta }, meta };
-      }),
+    (project: Project) => commitMutation('projects.json', async (current) => {
+      const projects = current.projectsFile.projects.map((item) => (item.id === project.id ? project : item));
+      const projectsFile = { ...current.projectsFile, projects };
+      const meta = await source.saveProjects(projectsFile, current.projectsMeta);
+      return { next: { ...current, projectsFile, projectsMeta: meta }, meta };
+    }),
     [commitMutation, source],
   );
 
   const saveTickets = useCallback(
-    (tickets: Ticket[]) =>
-      commitMutation('tickets.json', async (current) => {
-        const ticketsFile = { ...current.ticketsFile, tickets };
-        const meta = await source.saveTickets(ticketsFile, current.ticketsMeta);
-        return { next: { ...current, ticketsFile, ticketsMeta: meta }, meta };
-      }),
+    (tickets: Ticket[]) => commitMutation('tickets.json', async (current) => {
+      const ticketsFile = { ...current.ticketsFile, tickets };
+      const meta = await source.saveTickets(ticketsFile, current.ticketsMeta);
+      return { next: { ...current, ticketsFile, ticketsMeta: meta }, meta };
+    }),
     [commitMutation, source],
   );
 
   const addGate = useCallback(
-    (gate: Gate) =>
-      commitMutation('gates.json', async (current) => {
-        const gatesFile = { ...current.gatesFile, gates: [gate, ...current.gatesFile.gates] };
-        const meta = await source.saveGates(gatesFile, current.gatesMeta);
-        return { next: { ...current, gatesFile, gatesMeta: meta }, meta };
-      }),
+    (gate: Gate) => commitMutation('gates.json', async (current) => {
+      const gatesFile = { ...current.gatesFile, gates: [gate, ...current.gatesFile.gates] };
+      const meta = await source.saveGates(gatesFile, current.gatesMeta);
+      return { next: { ...current, gatesFile, gatesMeta: meta }, meta };
+    }),
     [commitMutation, source],
   );
 
@@ -171,12 +170,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   );
 
   const dismissConflict = useCallback(() => setConflict(null), []);
-  const setDraftActive = useCallback((active: boolean) => {
-    draftActiveRef.current = active;
-  }, []);
-  const setDraftSnapshot = useCallback((json: string | null) => {
-    draftRef.current = json;
-  }, []);
+  const setDraftActive = useCallback((active: boolean) => { draftActiveRef.current = active; }, []);
+  const setDraftSnapshot = useCallback((json: string | null) => { draftRef.current = json; }, []);
   const getDraftSnapshot = useCallback(() => draftRef.current, []);
 
   const value = useMemo<WorkspaceContextValue>(
@@ -186,8 +181,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       addProject, updateProject, saveTickets, addGate, setDraftActive, setDraftSnapshot, getDraftSnapshot,
     }),
     [
-      status, data, errorMessage, source, auth, conflict, isRefreshing, lastRefreshedAt, refreshError,
-      retry, reloadFromDrive, dismissConflict, connectDrive, addProject, updateProject, saveTickets, addGate,
+      status, data, errorMessage, source, auth, conflict, isRefreshing, lastRefreshedAt, refreshError, retry,
+      reloadFromDrive, dismissConflict, connectDrive, addProject, updateProject, saveTickets, addGate,
       setDraftActive, setDraftSnapshot, getDraftSnapshot,
     ],
   );

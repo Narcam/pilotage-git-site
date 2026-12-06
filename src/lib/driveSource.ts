@@ -38,6 +38,13 @@ export function createDriveSource(auth: DriveAuth, getFolderId: () => string | n
   const client = new DriveClient(() => auth.getToken());
   const fileIds = new Map<WritableDataFileName, string>();
 
+  const handleError = (error: unknown, fileName?: string): never => {
+    if (error instanceof DriveAuthError && error.status === 401) {
+      auth.clearToken();
+    }
+    wrapDriveError(error, fileName);
+  };
+
   async function writeFile<T>(
     fileName: WritableDataFileName,
     payload: T,
@@ -52,7 +59,7 @@ export function createDriveSource(auth: DriveAuth, getFolderId: () => string | n
       const meta = await client.writeJsonFile(fileId, fileName, payload, schema, expected);
       return pairOf(meta);
     } catch (error) {
-      wrapDriveError(error, fileName);
+      return handleError(error, fileName);
     }
   }
 
@@ -92,7 +99,7 @@ export function createDriveSource(auth: DriveAuth, getFolderId: () => string | n
           gatesMeta: pairOf(gates?.meta),
         } satisfies WorkspaceData;
       } catch (error) {
-        wrapDriveError(error);
+        return handleError(error);
       }
     },
     saveProjects: (file, expected) => writeFile('projects.json', file, ProjectsFileSchema, expected),

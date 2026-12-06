@@ -13,7 +13,8 @@ import {
   TICKET_STATUSES,
   createTicket,
   filterTickets,
-  updateTicketInList,
+  reorderTickets,
+  sortColumnTickets,
   type TicketFilters,
 } from '../lib/tickets';
 import type { WorkspaceData } from '../types';
@@ -52,11 +53,55 @@ function BacklogContent({ data }: { data: WorkspaceData }) {
     else setSearchParams({}, { replace: true });
   };
 
-  const handleMove = async (ticketId: string, nextStatus: TicketStatus) => {
+  const persistReorder = async (ticketId: string, targetStatus: TicketStatus, targetIndex: number) => {
     setMutationError(null);
-    const updated = updateTicketInList(data.ticketsFile.tickets, ticketId, { status: nextStatus }, now.toISOString());
+    const updated = reorderTickets(
+      data.ticketsFile.tickets,
+      ticketId,
+      targetStatus,
+      targetIndex,
+      now.toISOString(),
+    );
     const result = await saveTickets(updated);
     if (!result.ok) setMutationError(result.message);
+  };
+
+  const handleMoveStatus = async (ticketId: string, nextStatus: TicketStatus) => {
+    const current = data.ticketsFile.tickets.find((ticket) => ticket.id === ticketId);
+    if (!current || current.status === nextStatus) return;
+    await persistReorder(ticketId, nextStatus, Number.MAX_SAFE_INTEGER);
+  };
+
+  const handleDropOnCard = async (
+    draggedId: string,
+    targetStatus: TicketStatus,
+    targetTicketId: string,
+    position: 'before' | 'after',
+  ) => {
+    if (!draggedId || draggedId === targetTicketId) return;
+    const colWithoutDragged = sortColumnTickets(
+      data.ticketsFile.tickets.filter((ticket) => ticket.status === targetStatus && ticket.id !== draggedId),
+    );
+    const targetPos = colWithoutDragged.findIndex((ticket) => ticket.id === targetTicketId);
+    const targetIndex = targetPos === -1 ? colWithoutDragged.length : targetPos + (position === 'after' ? 1 : 0);
+    await persistReorder(draggedId, targetStatus, targetIndex);
+  };
+
+  const handleDropToColumnEnd = async (draggedId: string, targetStatus: TicketStatus) => {
+    if (!draggedId) return;
+    await persistReorder(draggedId, targetStatus, Number.MAX_SAFE_INTEGER);
+  };
+
+  const handleStepOrder = async (
+    ticketId: string,
+    status: TicketStatus,
+    direction: 'up' | 'down',
+    visibleIds: readonly string[],
+  ) => {
+    const idx = visibleIds.indexOf(ticketId);
+    const neighborId = direction === 'up' ? visibleIds[idx - 1] : visibleIds[idx + 1];
+    if (!neighborId) return;
+    await handleDropOnCard(ticketId, status, neighborId, direction === 'up' ? 'before' : 'after');
   };
 
   const handleQuickAdd = async (status: TicketStatus, title: string, projectId: string): Promise<boolean> => {
@@ -100,7 +145,7 @@ function BacklogContent({ data }: { data: WorkspaceData }) {
             label={col.label}
             panelId={`${prefix}-panel-${col.id}`}
             hiddenOnMobile={activeTab !== col.id}
-            tickets={filtered.filter((ticket) => ticket.status === col.id)}
+            tickets={sortColumnTickets(filtered.filter((ticket) => ticket.status === col.id))}
             projects={activeProjects}
             allProjects={allProjects}
             defaultProjectId={defaultProjectId}
@@ -108,7 +153,10 @@ function BacklogContent({ data }: { data: WorkspaceData }) {
             onStartAdd={() => setAddingStatus(col.id)}
             onCancelAdd={() => setAddingStatus(null)}
             onOpen={(ticketId) => ui.open({ type: 'ticket', ticketId })}
-            onMove={handleMove}
+            onMoveStatus={handleMoveStatus}
+            onDropOnCard={handleDropOnCard}
+            onDropToColumnEnd={handleDropToColumnEnd}
+            onStepOrder={handleStepOrder}
             onQuickAdd={handleQuickAdd}
           />
         ))}
@@ -126,11 +174,14 @@ function BacklogContent({ data }: { data: WorkspaceData }) {
   );
 }
 
-/** Écran 3 — Backlog / Kanban (`/#/backlog`) : 4 colonnes, filtres, projet virtuel Général et Side-Peek. */
+/** Écran 3 — Backlog / Kanban (`/#/backlog`) : 5 colonnes, réordonnancement DnD, filtres et Side-Peek. */
 export function BacklogPage() {
   return (
     <div>
-      <PageHeader title="Backlog" subtitle="Kanban des tickets (À faire, En cours, En validation, Terminé)." />
+      <PageHeader
+        title="Backlog"
+        subtitle="Kanban des tickets (À faire, En attente, En cours, En validation, Terminé)."
+      />
       <AsyncView>{(data) => <BacklogContent data={data} />}</AsyncView>
     </div>
   );

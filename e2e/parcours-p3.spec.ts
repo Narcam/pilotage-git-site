@@ -98,8 +98,16 @@ test.describe('Pilotage Git — Phase P3 (Mode Fixture isolé)', () => {
     await page.goto(`${FIXTURE_URL}#/projet/pilotage-videos-site`);
 
     // Vérifier Commandes PowerShell en 3 colonnes + zone unique sans && ni « autonomes »
+    // et positionné sous Passages et Tickets
+    const gatesSection = page.getByRole('region', { name: 'Passages et tags' });
+    const ticketsSection = page.getByRole('region', { name: 'Tickets du projet' });
     const scenariosSection = page.getByRole('region', { name: 'Commandes PowerShell' });
     await expect(scenariosSection).toBeVisible();
+    const gatesBox = await gatesSection.boundingBox();
+    const ticketsBox = await ticketsSection.boundingBox();
+    const scenariosBox = await scenariosSection.boundingBox();
+    expect(scenariosBox?.y ?? 0).toBeGreaterThan(gatesBox?.y ?? 0);
+    expect(scenariosBox?.y ?? 0).toBeGreaterThan(ticketsBox?.y ?? 0);
     await expect(scenariosSection.getByRole('heading', { name: 'Commandes PowerShell' })).toBeVisible();
     await expect(scenariosSection.locator('.scenario-col')).toHaveCount(3);
 

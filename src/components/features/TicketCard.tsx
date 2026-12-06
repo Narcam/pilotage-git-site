@@ -1,3 +1,4 @@
+import type { DragEvent } from 'react';
 import type { Project, Ticket, TicketPriority, TicketStatus, TicketType } from '../../lib/schemas';
 import {
   TICKET_PRIORITY_LABELS,
@@ -22,17 +23,64 @@ const TYPE_BADGE: Record<TicketType, string> = {
 interface TicketCardProps {
   ticket: Ticket;
   projects: readonly Project[];
+  dropIndicator: 'before' | 'after' | null;
+  canMoveUp: boolean;
+  canMoveDown: boolean;
   onOpen: (ticketId: string) => void;
-  onMove: (ticketId: string, nextStatus: TicketStatus) => Promise<void>;
+  onMoveStatus: (ticketId: string, nextStatus: TicketStatus) => Promise<void>;
+  onStepOrder: (direction: 'up' | 'down') => void;
+  onCardDragOver: (position: 'before' | 'after') => void;
+  onCardDragEnd: () => void;
+  onCardDrop: (draggedId: string, position: 'before' | 'after') => void;
 }
 
-/** Carte ticket Kanban (drag-and-drop + sélecteur de colonne accessible + libellé projet/Général). */
-export function TicketCard({ ticket, projects, onOpen, onMove }: TicketCardProps) {
+function getDropPosition(event: DragEvent<HTMLElement>): 'before' | 'after' {
+  const rect = event.currentTarget.getBoundingClientRect();
+  return event.clientY < rect.top + rect.height / 2 ? 'before' : 'after';
+}
+
+/** Carte ticket Kanban (drag-and-drop natif, réordonnancement clavier/mobile et sélecteur de colonne). */
+export function TicketCard({
+  ticket,
+  projects,
+  dropIndicator,
+  canMoveUp,
+  canMoveDown,
+  onOpen,
+  onMoveStatus,
+  onStepOrder,
+  onCardDragOver,
+  onCardDragEnd,
+  onCardDrop,
+}: TicketCardProps) {
+  const dropClass =
+    dropIndicator === 'before'
+      ? 'ticket-card--drop-before'
+      : dropIndicator === 'after'
+        ? 'ticket-card--drop-after'
+        : '';
+
   return (
     <article
-      className="ticket-card"
+      className={`ticket-card ${dropClass}`.trim()}
       draggable
-      onDragStart={(event) => event.dataTransfer.setData('text/plain', ticket.id)}
+      onDragStart={(event) => {
+        event.dataTransfer.setData('text/plain', ticket.id);
+        event.dataTransfer.effectAllowed = 'move';
+      }}
+      onDragEnd={onCardDragEnd}
+      onDragOver={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        event.dataTransfer.dropEffect = 'move';
+        onCardDragOver(getDropPosition(event));
+      }}
+      onDrop={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        const draggedId = event.dataTransfer.getData('text/plain');
+        onCardDrop(draggedId, getDropPosition(event));
+      }}
     >
       <div className="flex w-full items-center justify-between gap-2">
         <span className="badge badge--link mono">{ticket.id}</span>
@@ -59,18 +107,42 @@ export function TicketCard({ ticket, projects, onOpen, onMove }: TicketCardProps
         </div>
       )}
 
-      <select
-        className="select kanban-move-select"
-        aria-label={`Déplacer ${ticket.id} vers une colonne`}
-        value={ticket.status}
-        onChange={(event) => void onMove(ticket.id, event.target.value as TicketStatus)}
-      >
-        {TICKET_STATUSES.map((col) => (
-          <option key={col.id} value={col.id}>
-            {col.label}
-          </option>
-        ))}
-      </select>
+      <div className="ticket-card-actions">
+        <select
+          className="select kanban-move-select"
+          aria-label={`Déplacer ${ticket.id} vers une colonne`}
+          value={ticket.status}
+          onChange={(event) => void onMoveStatus(ticket.id, event.target.value as TicketStatus)}
+        >
+          {TICKET_STATUSES.map((col) => (
+            <option key={col.id} value={col.id}>
+              {col.label}
+            </option>
+          ))}
+        </select>
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            className="btn icon-btn"
+            aria-label={`Monter ${ticket.id}`}
+            title="Monter"
+            disabled={!canMoveUp}
+            onClick={() => onStepOrder('up')}
+          >
+            ↑
+          </button>
+          <button
+            type="button"
+            className="btn icon-btn"
+            aria-label={`Descendre ${ticket.id}`}
+            title="Descendre"
+            disabled={!canMoveDown}
+            onClick={() => onStepOrder('down')}
+          >
+            ↓
+          </button>
+        </div>
+      </div>
     </article>
   );
 }

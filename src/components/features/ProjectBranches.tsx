@@ -4,7 +4,6 @@ import type { Project, RepositorySnapshot } from '../../lib/schemas';
 import { ExpandableText } from '../ui/ExpandableText';
 import { Tabs } from '../ui/Tabs';
 import { BranchColumn } from './BranchColumn';
-import { ProjectScenarios } from './ProjectScenarios';
 
 interface ProjectBranchesProps {
   project: Project;
@@ -12,7 +11,7 @@ interface ProjectBranchesProps {
   now: Date;
 }
 
-/** Comparaison des branches : 3 colonnes + scénarios PowerShell pour apps, vue dédiée pour mono-branche. */
+/** Comparaison des branches : 3 colonnes pour apps, vue dédiée pour mono-branche. */
 export function ProjectBranches({ project, repo, now }: ProjectBranchesProps) {
   const [activeTab, setActiveTab] = useState(project.branches[0] ?? 'dev');
   const prefix = useId();
@@ -28,38 +27,35 @@ export function ProjectBranches({ project, repo, now }: ProjectBranchesProps) {
     ).slice(0, 5);
 
     return (
-      <>
-        <section className="card mb-4" aria-label="Dépôt mono-branche">
-          <div className="repo-card-head">
-            <div className="flex items-center gap-2">
-              <span className="badge badge--master mono">{branchName}</span>
-              <span className="banner-sub">Branche unique (sans rail dev → validation → master)</span>
-            </div>
-            {repo?.dirty_files.length ? (
-              <span className="badge badge--val">{repo.dirty_files.length} fichier(s) modifié(s)</span>
-            ) : (
-              <span className="badge badge--neutral">Working tree propre</span>
-            )}
+      <section className="card mb-4" aria-label="Dépôt mono-branche">
+        <div className="repo-card-head">
+          <div className="flex items-center gap-2">
+            <span className="badge badge--master mono">{branchName}</span>
+            <span className="banner-sub">Branche unique (sans rail dev → validation → master)</span>
           </div>
-          <div className="commit-box mb-0">
-            <h3 className="drawer-section">Dernier commit</h3>
-            {commits.length === 0 ? (
-              <p className="banner-sub">Aucun commit relevé.</p>
-            ) : (
-              <ul className="drawer-list">
-                {commits.map((commit) => (
-                  <li key={commit.hash} className="meta-row meta-row--commit">
-                    <span className="mono shrink-0">{commit.short_hash}</span>
-                    <ExpandableText text={commit.message} className="flex-1" />
-                    <span className="banner-sub shrink-0">{formatAge(commit.date, now)}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </section>
-        <ProjectScenarios project={project} repo={repo} />
-      </>
+          {repo?.dirty_files.length ? (
+            <span className="badge badge--val">{repo.dirty_files.length} fichier(s) modifié(s)</span>
+          ) : (
+            <span className="badge badge--neutral">Working tree propre</span>
+          )}
+        </div>
+        <div className="commit-box mb-0">
+          <h3 className="drawer-section">Dernier commit</h3>
+          {commits.length === 0 ? (
+            <p className="banner-sub">Aucun commit relevé.</p>
+          ) : (
+            <ul className="drawer-list">
+              {commits.map((commit) => (
+                <li key={commit.hash} className="meta-row meta-row--commit">
+                  <span className="mono shrink-0">{commit.short_hash}</span>
+                  <ExpandableText text={commit.message} className="flex-1" />
+                  <span className="banner-sub shrink-0">{formatAge(commit.date, now)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
     );
   }
 
@@ -105,8 +101,6 @@ export function ProjectBranches({ project, repo, now }: ProjectBranchesProps) {
           />
         ))}
       </div>
-
-      <ProjectScenarios project={project} repo={repo} />
     </section>
   );
 }

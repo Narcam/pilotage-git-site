@@ -132,7 +132,11 @@ def scan_repo(project: dict) -> dict:
     if code == 0 and status_out:
         result["dirty_files"] = [line.strip() for line in status_out.splitlines() if line.strip()]
 
-    code, tag_out = run_git(repo_path, ["describe", "--tags", "--abbrev=0"])
+    branches = project.get("branches", ["master"])
+    tag_ref = "master" if "master" in branches else (branches[-1] if branches else "HEAD")
+    code, tag_out = run_git(repo_path, ["describe", "--tags", "--abbrev=0", tag_ref])
+    if code != 0 or not tag_out:
+        code, tag_out = run_git(repo_path, ["describe", "--tags", "--abbrev=0"])
     if code == 0 and tag_out:
         result["latest_tag"] = tag_out
 
